@@ -1,0 +1,7 @@
+[
+  { "keyword": "type: [string, 'null']", "path": "/type-null", "fits": { "note": null }, "violates": { "note": 1 } },
+  { "keyword": "prefixItems", "path": "/prefix-items", "fits": ["a", 1], "violates": ["a", "b"] },
+  { "keyword": "dependentRequired", "path": "/dependent-required", "fits": { "a": "x", "b": "y" }, "violates": { "a": "x" } },
+  { "keyword": "unevaluatedProperties", "path": "/unevaluated-properties", "fits": { "a": "x" }, "violates": { "a": "x", "z": 1 } },
+  { "keyword": "minContains", "path": "/min-contains", "fits": [1, 1], "violates": [1, 2] }
+]

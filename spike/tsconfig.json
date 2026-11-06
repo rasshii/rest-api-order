@@ -1,0 +1,5 @@
+{
+  // spike の型の検査 (tsc -p spike)。root の tsconfig の include に spike を入れないので、npm run verify はここを見ない。
+  "extends": "../tsconfig.json",
+  "include": ["."]
+}

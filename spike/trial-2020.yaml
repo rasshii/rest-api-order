@@ -1,0 +1,104 @@
+# S7 の spike の試しの仕様。draft-07 に無いキーワードと、type の配列で書いた null を 1 つずつ、リクエストの本文のスキーマに置く。
+openapi: 3.1.2
+info:
+  title: draft-07 に無いキーワードの試し
+  version: 0.0.0
+  license:
+    name: MIT
+    identifier: MIT
+security: []
+servers:
+  - url: /
+paths:
+  /type-null:
+    post:
+      operationId: typeNull
+      summary: type の配列で書いた null
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [note]
+              properties:
+                note:
+                  type: [string, 'null']
+      responses:
+        '204':
+          description: 受け付けた
+  /prefix-items:
+    post:
+      operationId: prefixItems
+      summary: prefixItems
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              prefixItems:
+                - type: string
+                - type: integer
+              items: false
+              # Ajv の strict mode (strictTuples) は、prefixItems の組の長さを minItems でも書くことを求める
+              minItems: 2
+      responses:
+        '204':
+          description: 受け付けた
+  /dependent-required:
+    post:
+      operationId: dependentRequired
+      summary: dependentRequired
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                a:
+                  type: string
+                b:
+                  type: string
+              dependentRequired:
+                a: [b]
+      responses:
+        '204':
+          description: 受け付けた
+  /unevaluated-properties:
+    post:
+      operationId: unevaluatedProperties
+      summary: unevaluatedProperties
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              # Ajv の strict mode (strictTypes) は、unevaluatedProperties と同じ階層に type: object を求める
+              type: object
+              allOf:
+                - type: object
+                  properties:
+                    a:
+                      type: string
+              unevaluatedProperties: false
+      responses:
+        '204':
+          description: 受け付けた
+  /min-contains:
+    post:
+      operationId: minContains
+      summary: minContains
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              contains:
+                const: 1
+              minContains: 2
+      responses:
+        '204':
+          description: 受け付けた
