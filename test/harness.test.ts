@@ -4,7 +4,7 @@
  * 試しのファイルを test/snippets/ に置かないのは、記事のどの例にも当たらないファイルとして、
  * ガイドの側の照合が失敗にするため。
  */
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
@@ -23,6 +23,7 @@ import {
   findServersFileProblems,
   lastLine,
   listSnippets,
+  groupMembers,
   liveGroupMembers,
   portsOfCurl,
   signalGroup,
@@ -40,15 +41,6 @@ function spawnGroup(script: string): number {
   const child = spawn('bash', ['-c', script], { detached: true, stdio: 'ignore' });
   if (child.pid === undefined) throw new Error(`起動できない: ${script}`);
   return child.pid;
-}
-
-/** プロセスグループのメンバーの PID と、ps の状態。 */
-function groupStates(pgid: number): { pid: number; stat: string }[] {
-  return spawnSync('ps', ['-A', '-o', 'pid=,pgid=,stat='], { encoding: 'utf8' })
-    .stdout.split('\n')
-    .map((line) => line.trim().split(/\s+/))
-    .filter(([, group, stat]) => Number(group) === pgid && stat !== undefined)
-    .map(([pid, , stat]) => ({ pid: Number(pid), stat }));
 }
 
 /** イベントループに戻らずに、条件が成り立つまで (最長 timeoutMs) 待つ。Node が子を回収しないように、同期で待つ。 */
@@ -188,6 +180,12 @@ describe('出力のそろえ方', () => {
     expect(portsOfCurl("curl -s -w '\\n%{http_code}\\n' http://localhost:4010/orders")).toEqual([4010]);
   });
 
+  it('ポートを省いた URL はスキームの既定のポートで読み、Referer やプロキシの値の URL は送り先に数えない', () => {
+    expect(portsOfCurl('curl -s http://localhost/orders')).toEqual([80]);
+    expect(portsOfCurl('curl -s https://127.0.0.1/orders')).toEqual([443]);
+    expect(portsOfCurl('curl -s -e http://localhost:3999/ -x http://127.0.0.1:3128 http://localhost:3904/orders')).toEqual([3904]);
+  });
+
   it('ヘッダの値の中の URL のポートは、接続するポートに数えない', () => {
     const preflight = "curl -s -i -X OPTIONS http://127.0.0.1:3904/orders \\\n  -H 'Origin: http://localhost:3903'";
     expect(portsOfCurl(preflight)).toEqual([3904]);
@@ -223,6 +221,18 @@ describe('コマンドの実行', () => {
       expect(status).toBe(0);
       expect(output).toContain(`validating ${fixtureDir}/${baseFixture}...`);
       expect(output.includes('\u001b[')).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
+describe('プロセスグループのメンバー', () => {
+  it('ps を起こせないときは、その理由を例外の文に入れる', () => {
+    // ps の無い PATH で呼ぶ。理由を捨てると、何が起きたか分からない「ps が失敗した: 」だけが残る。
+    vi.stubEnv('PATH', '/nonexistent');
+    try {
+      expect(() => liveGroupMembers(process.pid)).toThrow(/ENOENT/);
     } finally {
       vi.unstubAllEnvs();
     }
@@ -321,7 +331,7 @@ describe('サーバーとポート', () => {
     // 先頭のプロセスに SIGTERM を送ってから、イベントループに戻らずに待つと、先頭は Z のまま残る (Node が回収しないため)。
     const pgid = spawnGroup('exec sleep 30');
     process.kill(-pgid, 'SIGTERM');
-    expect(waitSync(() => groupStates(pgid).length > 0 && groupStates(pgid).every((m) => m.stat.startsWith('Z'))), '先頭が Z になる').toBe(true);
+    expect(waitSync(() => groupMembers(pgid).length > 0 && groupMembers(pgid).every((m) => m.stat.startsWith('Z'))), '先頭が Z になる').toBe(true);
     expect(liveGroupMembers(pgid)).toEqual([]);
     if (process.platform === 'darwin') {
       // macOS の kill(2) は、この状態のグループに EPERM を返す。signalGroup はそれを止めた扱いにする。
@@ -335,7 +345,7 @@ describe('サーバーとポート', () => {
     // 背景の sleep を少し長くするのは、bash が exec より前にそれを回収しないため。
     const pgid = spawnGroup('sleep 0.3 & exec sleep 30');
     try {
-      expect(waitSync(() => groupStates(pgid).some((m) => m.pid !== pgid && m.stat.startsWith('Z'))), 'Z のメンバーができる').toBe(true);
+      expect(waitSync(() => groupMembers(pgid).some((m) => m.pid !== pgid && m.stat.startsWith('Z'))), 'Z のメンバーができる').toBe(true);
       expect(liveGroupMembers(pgid)).toEqual([pgid]);
     } finally {
       process.kill(-pgid, 'SIGKILL');
