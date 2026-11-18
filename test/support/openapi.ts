@@ -48,6 +48,34 @@ export function entries(value: unknown): [string, unknown][] {
 /** Path Item で操作を表すフィールド (OpenAPI 3.1 の HTTP のメソッド)。 */
 export const methods = ['get', 'put', 'post', 'delete', 'options', 'head', 'patch', 'trace'];
 
+/**
+ * Path Item に書いてよい操作でないキー。ほかのキー ($ref を含む) は、操作を見落とさないよう誤りにする。
+ * 束ねた文書では、分けたファイルを指す Path Item の $ref は中身に置き換わっている。
+ */
+const pathItemKeys = ['summary', 'description', 'servers', 'parameters'];
+
+/**
+ * 束ねた仕様の操作を、メソッド (大文字)・パス・operationId の組で返す。
+ * operationId の無い操作と、Path Item の知らないキーは、黙って抜かずに problems に入れる。
+ */
+export function specOperations(spec: unknown, problems: string[]): { method: string; path: string; operationId: string }[] {
+  const operations: { method: string; path: string; operationId: string }[] = [];
+  for (const [path, item] of entries(isRecord(spec) ? spec.paths : undefined)) {
+    for (const [key, operation] of entries(item)) {
+      if (!methods.includes(key)) {
+        if (!pathItemKeys.includes(key)) problems.push(`${path} の Path Item に、操作でない知らないキー ${key} がある`);
+        continue;
+      }
+      if (!isRecord(operation) || typeof operation.operationId !== 'string') {
+        problems.push(`${key.toUpperCase()} ${path} に operationId が無い`);
+        continue;
+      }
+      operations.push({ method: key.toUpperCase(), path, operationId: operation.operationId });
+    }
+  }
+  return operations;
+}
+
 /** '#/components/<種類>/<名前>' の参照なら名前を、そうでなければ undefined を返す。 */
 export function refName(value: unknown, kind: string): string | undefined {
   if (!isRecord(value) || typeof value.$ref !== 'string') return undefined;

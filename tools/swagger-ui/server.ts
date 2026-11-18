@@ -1,7 +1,7 @@
 /*
  * 注文 API の仕様を、ブラウザの Swagger UI で読むための配信のサーバー。
  * 画面のファイルは npm の swagger-ui-dist のものを配り、読む仕様を決める初期化の script だけをここで作る。
- * 配る仕様は、npm run bundle が openapi/ から束ねた dist/openapi.yaml (モックと build-docs も同じファイルを読む) の
+ * 配る仕様は、npm run bundle が openapi/ から束ねた dist/openapi.yaml (モック・build-docs・型の生成・アプリも同じファイルを読む) の
  * servers の先頭にモックを足したもの (spec-for-browser.ts)。
  * リクエストのたびに読み直すので、仕様を直したら npm run bundle を回してからブラウザで読み込み直せば反映される。
  */

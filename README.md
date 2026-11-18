@@ -12,7 +12,7 @@
 | `docs/model/` | モデルの記録 (イベントストーミングのボードと、ホットスポットで決めたこと。ドメインモデルの集約・不変条件・クラス図) |
 | `docs/api-design/` | API の設計の記録 (エンドポイントの一覧と、ユースケースから操作までの対応表、JSON の表現の決まり、誤りの応答の決まり、それらの規約の守り方を並べたガイドライン) |
 | `docs/glossary.yaml` | 用語集 (文書で使う語・コードの名前・使わない語) |
-| `openapi/` | 注文 API の仕様 (OpenAPI 3.1)。`docs/api-design/` の決まりを写したもの。入口の `openapi.yaml` から、パスごとの `paths/` と部品の `components/` を指す。ほかの道具には `npm run bundle` で `dist/openapi.yaml` に束ねて渡す |
+| `openapi/` | 注文 API の仕様 (OpenAPI 3.1)。`docs/api-design/` の決まりを写したもの。入口の `openapi.yaml` から、パスごとの `paths/` と部品の `components/` を指す。ほかの道具 (型の生成を含む) とアプリには `npm run bundle` で `dist/openapi.yaml` に束ねて渡す |
 | `redocly.yaml` | 仕様の lint (Redocly CLI) の規則 |
 | `examples/domain/` | ドメインモデルの例 (消費税額の計算例) |
 | `examples/orders/` | 注文の表現の例 (注文するのリクエストと、注文の表現) |
@@ -21,6 +21,7 @@
 | `tools/product-server/` | 商品を ID と名前だけで持つ、手書きのサーバー。リソースの URL と RPC 風の口 (`/rpc`) を持つ (第 3 章・第 7 章) |
 | `tools/swagger-ui/` | 注文 API の仕様を Swagger UI で読むための配信のサーバー (第 11 章)。配る仕様の servers にモックを足し (`spec-for-browser.ts`)、Try it out からモックへ送れるようにする (第 13 章) |
 | `bruno/` | 受け入れ条件のうち、モックで確かめられるものを 1 つずつリクエストにした Bruno のコレクション (OpenCollection YAML、第 13 章) |
+| `app/` | 注文 API のアプリ (Fastify と fastify-openapi-glue、第 14 章から)。`app.ts` がアプリを作る関数、`server.ts` が起動の入口、`handlers/` がハンドラのクラス。`generated/` は仕様から作る型の置き場で、`.gitignore` に入れて git で追跡しない (`npm run generate` で作る) |
 | `docs/getting-started.md` | 注文 API を使ってアプリを作る人が、モックを起動して呼ぶまでの手順と、受け入れ条件をモックで確かめられるかの表 |
 | `test/acceptance.test.ts` | 受け入れ条件のテスト。中身は、注文の API を実装するときに書く |
 | `test/requirements.test.ts` | 受け入れ条件の文書と、受け入れ条件のテストの名前がそろっていて、Given が引く受け入れ条件が見出しにあることを確かめるテスト |
@@ -39,6 +40,7 @@
 | `test/support/` | 上のテストが使う処理 (記事の例の実行と比較、仕様の読み込みとスキーマでの検証、Redocly CLI の呼び出しと lint の落ちる例の回し方、文書の表の読み方) |
 | `test/harness.test.ts` | 実行と比較の処理のテスト (`test/fixtures/` の試しのファイルを使う) |
 | `test/tools.test.ts` | `tools/` のサーバーが、本文を受け取る途中で切れたリクエストの後も応答することと、商品のサーバーが受け付けるリクエストの対象と `Content-Type` の形を確かめるテスト |
+| `test/app.test.ts` | アプリを listen せずに inject で呼んで応答を確かめ、ハンドラのクラスのメソッドが対応表と仕様の operationId とそろうことと、仕様の操作ごとのルートがあることと、名前付きの例 order の無い仕様を渡すとアプリを作る関数が分けたままの仕様の疑いを言う誤りで落ちることを確かめるテスト |
 
 ## 動かすのに要るもの
 
@@ -66,6 +68,9 @@ git switch --detach rest-02-r2
 ```bash
 npm ci
 
+# 仕様から型を app/generated/ に作る (npm run typecheck と verify は、型の検査の前にこれを回す)
+npm run generate
+
 # 型の検査とテストと仕様の lint
 npm run verify
 
@@ -89,9 +94,16 @@ npm run bruno:mock
 
 # 仕様の文書 (Redoc) を dist/docs/index.html に作る
 npm run docs:build
+
+# 注文 API のアプリを http://127.0.0.1:3906 で起動する。起動の前に束ねる
+npm run start
 ```
 
 `openapi/` の仕様を直したら、`npm run bundle` を回してから Swagger UI を読み込み直してください。`dist/` はリポジトリに置かない、束ねた出力の置き場です。
+
+`app/generated/` も、`.gitignore` に入れて git で追跡しない、仕様から作る型の置き場です。`npm ci` の直後には無いので、アプリのコードを型つきで読む前に `npm run generate` を回してください。仕様を直した後に回し直すと、型が今の仕様にそろいます。
+
+アプリには、まだ認証がありません。注文 ID を知っていれば、だれでもその注文 (連絡先メールアドレスを含む) を読めます。手元の `127.0.0.1` でだけ動かし、ほかの機械から届く場所では動かさないでください。
 
 テストは、記事と同じポートでサーバーを起動します。同じポートで別のサーバーが動いていると、テストは失敗にして止まります。
 

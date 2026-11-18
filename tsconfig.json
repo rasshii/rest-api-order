@@ -12,5 +12,5 @@
     "strict": true,
     "types": ["node"]
   },
-  "include": ["tools", "test", "vitest.config.ts"]
+  "include": ["app", "tools", "test", "vitest.config.ts"]
 }

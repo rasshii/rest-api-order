@@ -8,7 +8,8 @@
       "port": 3905,
       "ready": { "http": "/orders/01a194b4-978e-7c3a-9f21-6d4b8e2a1c05" },
       "spec": "openapi/openapi.yaml"
-    }
+    },
+    "ch14-app": { "port": 3906, "ready": { "http": "/orders/01a194b4-978e-7c3a-9f21-6d4b8e2a1c05" } }
   },
   "commands": {
     "ch13-20-bruno-mock": ["ch13-mock"],

@@ -1,2 +1,4 @@
 node_modules/
 dist/
+# npm run generate が仕様から作る型。仕様から作り直すので置かない (置くと、仕様を直したときに古い型のまま通る)
+app/generated/

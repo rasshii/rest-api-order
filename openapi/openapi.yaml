@@ -1,6 +1,6 @@
 # 注文 API の仕様の入口。docs/api-design/ の決まり (エンドポイント・表現・誤りの応答) を、道具が読める形に写したもの。
 # パスごとの操作は paths/、部品は components/ の種類ごとのディレクトリに、名前を 1 つずつファイルにして置く。
-# ほかの道具 (Swagger UI の配信・build-docs・モック) には、npm run bundle が 1 つに束ねた dist/openapi.yaml を渡す。束ねた出力はリポジトリに置かない。
+# ほかの道具 (Swagger UI の配信・build-docs・モック・型の生成) とアプリには、npm run bundle が 1 つに束ねた dist/openapi.yaml を渡す。束ねた出力はリポジトリに置かない。
 # components/examples の例は、examples/ の同じ名前のファイルと同じ値にする。
 # npm run lint (redocly.yaml の規則) と test/openapi.test.ts が、規約と、操作・キー・例が docs/api-design/ と examples/ に合うことを確かめる。
 openapi: 3.1.2

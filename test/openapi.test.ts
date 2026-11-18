@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { rows } from './support/markdown.ts';
-import { componentsValidator, entries, isRecord, loadSpec, mediaTypes, methods, refName } from './support/openapi.ts';
+import { componentsValidator, entries, isRecord, loadSpec, mediaTypes, refName, specOperations } from './support/openapi.ts';
 
 function read(path: string): string {
   return readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8');
@@ -24,30 +24,9 @@ function deref(value: unknown): unknown {
   return name === undefined ? value : schemas[name];
 }
 
-/**
- * Path Item に書いてよい操作でないキー。ほかのキー ($ref を含む) は、操作を見落とさないよう誤りにする。
- * 束ねた文書では、分けたファイルを指す Path Item の $ref は中身に置き換わっている。
- */
-const pathItemKeys = ['summary', 'description', 'servers', 'parameters'];
-
 /** 仕様の操作を「メソッド パス operationId」の文にして返す。拾えないものは problems に入れる。 */
 function operationsOf(problems: string[]): string[] {
-  const operations: string[] = [];
-  const paths = isRecord(spec) ? spec.paths : undefined;
-  for (const [path, item] of entries(paths)) {
-    for (const [key, operation] of entries(item)) {
-      if (!methods.includes(key)) {
-        if (!pathItemKeys.includes(key)) problems.push(`${path} の Path Item に、操作でない知らないキー ${key} がある`);
-        continue;
-      }
-      if (!isRecord(operation) || typeof operation.operationId !== 'string') {
-        problems.push(`${key.toUpperCase()} ${path} に operationId が無い`);
-        continue;
-      }
-      operations.push(`${key.toUpperCase()} ${path} ${operation.operationId}`);
-    }
-  }
-  return operations;
+  return specOperations(spec, problems).map(({ method, path, operationId }) => `${method} ${path} ${operationId}`);
 }
 
 
