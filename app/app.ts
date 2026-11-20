@@ -6,14 +6,25 @@ import type { FastifyInstance } from 'fastify';
 import openapiGlue from 'fastify-openapi-glue';
 import type { Order } from './generated/types.gen.ts';
 import { OrderHandlers } from './handlers/order-handlers.ts';
+import { createValidator, rejectUnsupportedMediaType } from './validation.ts';
 
 /**
  * アプリを作り、仕様の操作ごとのルートを登録する。
+ * リクエストは、Fastify の既定の検証器 (draft-07 の Ajv で、知らないキーを取り除き、型を変える) でなく、createValidator の検証器で確かめる。
  * @param specification 束ねた仕様 (内部の $ref だけを持つ 1 つの文書) を読んだもの。
  *   openapi/ に分けたままの仕様は渡せない。例も外のファイルの $ref のままなので exampleOrder で落ち、glue も外のファイルの $ref を解かない。
+ * @param options.beforeRoutes ルートを登録する前に呼ぶ関数。テストが応答の検証の plugin を登録する
+ *   (その plugin はルートを登録するときに応答のスキーマを読むので、ルートより前に登録する)。
  */
-export async function buildApp(specification: Record<string, unknown>): Promise<FastifyInstance> {
+export async function buildApp(
+  specification: Record<string, unknown>,
+  options: { beforeRoutes?: (app: FastifyInstance) => Promise<void> } = {},
+): Promise<FastifyInstance> {
   const app = Fastify();
+  const validator = createValidator();
+  app.setValidatorCompiler(({ schema }) => validator.compile(schema));
+  app.addHook('preParsing', rejectUnsupportedMediaType);
+  await options.beforeRoutes?.(app);
   await app.register(openapiGlue, { specification, serviceHandlers: new OrderHandlers(exampleOrder(specification)) });
   return app;
 }

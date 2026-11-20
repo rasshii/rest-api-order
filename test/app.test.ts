@@ -1,5 +1,5 @@
 /*
- * 注文 API のアプリ (app/) を、listen せずに inject で呼んで確かめる。
+ * 注文 API のアプリ (app/) を、listen せずに inject で呼んで確かめる。応答の検証を足したアプリ (support/app.ts) を使うので、応答も仕様で確かめる。
  * 仕様は loadSpec で一時のファイルに束ねて読む (dist/ は読まない。元を直して束ね直し忘れると、古い仕様で通るため)。
  * ハンドラのクラスのメソッドが、対応表と仕様の operationId とそろうことも確かめる。
  * glue はハンドラの無い operationId でも警告なしで起動し、呼ばれたときに初めて 500 を返すので、起動できることは欠けが無いことの証しにならない。
@@ -12,6 +12,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { buildApp } from '../app/app.ts';
 import { OrderHandlers } from '../app/handlers/order-handlers.ts';
+import { buildTestApp } from './support/app.ts';
 import { isRecord, loadSpec, specOperations } from './support/openapi.ts';
 
 function read(path: string): string {
@@ -26,7 +27,7 @@ const placeOrderRequest: unknown = JSON.parse(read('examples/orders/place-order-
 
 let app: FastifyInstance;
 beforeAll(async () => {
-  app = await buildApp(spec);
+  app = await buildTestApp(spec);
 });
 afterAll(async () => {
   await app.close();

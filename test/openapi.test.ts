@@ -221,3 +221,28 @@ it('Location とパスの変数の例が、注文の例の注文 ID を指す', 
   const parameters = isRecord(item) && Array.isArray(item.parameters) ? item.parameters.filter(isRecord) : [];
   expect(parameters.find((parameter) => parameter.name === 'orderId')?.example).toBe(order.orderId);
 });
+
+/*
+ * スキーマの中の $ref の隣のキーワードは、道具によって扱いが違う。アプリ (fastify-openapi-glue) は参照を参照先で置き換えて隣を捨て、
+ * モック (Prism) とテストの検証器は参照先と合わせて当てる。隣に制約を書くと、アプリでだけ効かないので、隣は説明 (description) だけにする。
+ * 束ねた文書では、スキーマを指す参照はどれも '#/components/schemas/<名前>' になり、分けたファイルで $ref と並べたキーも残る。
+ */
+it('スキーマを指す $ref の隣には、description のほかのキーワードが無い', () => {
+  const problems: string[] = [];
+  let refs = 0;
+  (function walk(value: unknown, path: string) {
+    if (Array.isArray(value)) {
+      value.forEach((item, index) => walk(item, `${path}/${index}`));
+      return;
+    }
+    if (!isRecord(value)) return;
+    if (refName(value, 'schemas') !== undefined) {
+      refs += 1;
+      const others = Object.keys(value).filter((key) => key !== '$ref' && key !== 'description');
+      if (others.length > 0) problems.push(`${path}: $ref の隣に ${others.join('・')}`);
+    }
+    for (const [key, child] of Object.entries(value)) walk(child, `${path}/${key}`);
+  })(spec, '#');
+  expect(refs).toBeGreaterThan(0);
+  expect(problems).toEqual([]);
+});

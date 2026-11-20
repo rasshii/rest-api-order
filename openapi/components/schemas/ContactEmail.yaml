@@ -1,3 +1,4 @@
 type: string
 format: email
-description: 連絡先メールアドレス。
+maxLength: 254
+description: 連絡先メールアドレス。254 文字まで (RFC 5321 の path の上限 256 オクテットから、両端の `<` と `>` を引いた長さ)。
