@@ -84,6 +84,18 @@ export function refName(value: unknown, kind: string): string | undefined {
 }
 
 /**
+ * 束ねた仕様の components/schemas から、名前で部品のスキーマをそのまま返す。無ければ投げる。
+ * componentsValidator と違い検証器に登録しないので、アプリと同じ検証器 (createValidator) でコンパイルしたいテストが使う。
+ * その検証器は仕様の部品を登録していないので、$ref を持つ部品はコンパイルできない (MissingRefError)。$ref の無い部品か、部品の中の $ref の無いスキーマに使う。
+ */
+export function componentSchema(spec: unknown, name: string): Record<string, unknown> {
+  const schemas = isRecord(spec) && isRecord(spec.components) ? spec.components.schemas : undefined;
+  const schema = isRecord(schemas) ? schemas[name] : undefined;
+  if (!isRecord(schema)) throw new Error(`仕様の components/schemas に ${name} が無い`);
+  return schema;
+}
+
+/**
  * 操作の requestBody と応答 (部品の応答の参照もたどる) の Media Type Object を、置き場の名前とともに返す。
  * components/responses に無い名前を指す応答の参照は、その応答の例を照らさずに抜けないよう、problems に足す。
  */

@@ -37,6 +37,7 @@ terms:
     code: name
     definition: 商品の名前。購入者が商品を見分けるために表示する。
   - name: 金額
+    code: Amount
     definition: 円の整数で表したお金の額。価格・単価・合計・消費税額は、どれも金額で表す。
   - name: 在庫
     code: Inventory
