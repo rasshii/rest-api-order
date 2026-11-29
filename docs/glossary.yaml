@@ -41,7 +41,7 @@ terms:
     definition: 円の整数で表したお金の額。価格・単価・合計・消費税額は、どれも金額で表す。
   - name: 在庫
     code: Inventory
-    definition: 商品ごとに持つ、注文に引き当てられる数量。
+    definition: 商品ごとに 1 つあり、その商品の、注文に引き当てられる数量を持つもの。
     avoid: [Stock]
   - name: 価格
     code: price

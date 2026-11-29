@@ -7,15 +7,19 @@
  * リクエストに出る値が仕様より狭いと、仕様の検証を通ったリクエストが値オブジェクトを作るところで例外になり、
  * 応答に出る値が仕様より広いと、応答が仕様に合わなくなる。そのため、値オブジェクトは仕様と同じ値を通し、同じ値を断る。
  * 数量だけは、在庫の数量も表すので 0 も通す (注文明細の数量の 1 以上は注文の不変条件。docs/model/domain-model.md)。
- * 注文 ID は、仕様も OrderId.of も形を見ないので、境目を当てない (形を決めるときに見直す)。
+ * 注文 ID は、仕様が文字列なら形を問わずに通すので、OrderId.of も形を確かめずに通す (形の合わないパスの注文 ID は、例外でなく
+ * 注文が無いものとして扱う決まり。docs/api-design/problems.md)。ここでは、仕様が通す形の違う文字列を of がすべて通すことと、
+ * 新しい注文 ID を作る OrderId.generate の出力が表現の決まりの形で、仕様も通すこと (今の仕様は形を見ないので、仕様の側は見張り。いつ働くかは it の中のコメント) を確かめる。
  */
 import { describe, expect, it } from 'vitest';
 import { Amount } from '../app/domain/amount.ts';
 import { ContactEmail } from '../app/domain/contact-email.ts';
 import { OrderId, ProductId } from '../app/domain/ids.ts';
+import { OrderLine } from '../app/domain/order-line.ts';
 import { Quantity } from '../app/domain/quantity.ts';
 import { TaxRate } from '../app/domain/tax-rate.ts';
 import { createValidator } from '../app/validation.ts';
+import { uuidV7Form } from './support/forms.ts';
 import { componentSchema, loadSpec } from './support/openapi.ts';
 
 const spec = loadSpec();
@@ -112,6 +116,15 @@ describe('金額', () => {
     expect(Amount.of(1050).equals(Amount.of(1050))).toBe(true);
     expect(Amount.of(1050).equals(Amount.of(1051))).toBe(false);
   });
+
+  it('plus は足した金額を、times は数量を掛けた金額を返す', () => {
+    expect([Amount.of(1080).plus(Amount.of(1650)).value, Amount.of(1080).times(Quantity.of(2)).value]).toEqual([2730, 2160]);
+  });
+
+  it('plus の和と times の積が 2 の 53 乗以上になると、RangeError を投げる', () => {
+    expect(() => Amount.of(largestSafeInteger).plus(Amount.of(1))).toThrow(RangeError);
+    expect(() => Amount.of(largestSafeInteger).times(Quantity.of(2))).toThrow(RangeError);
+  });
 });
 
 describe('税率', () => {
@@ -180,6 +193,50 @@ describe('ID', () => {
   it('注文 ID は、渡した文字列に印を付けるだけ', () => {
     expect(OrderId.of('o-1')).toBe('o-1');
   });
+
+  it('作った注文 ID は、どれも表現の決まりの形 (小文字の UUIDv7) で、互いに違う', () => {
+    const orderIds = Array.from({ length: 1000 }, () => OrderId.generate());
+    expect(orderIds.filter((orderId) => !uuidV7Form.test(orderId))).toEqual([]);
+    expect(new Set(orderIds).size).toBe(1000);
+  });
+
+  it('同じミリ秒に作った注文 ID は、作った順に並ぶとは限らない (時刻より後ろの欄は増えていくカウンタでない)', () => {
+    // 先頭の 12 桁 (48 bit) が同じ、続けて作った組を集める。カウンタなら、どの組も後のほうが大きい。
+    const pairs: [string, string][] = [];
+    for (let tries = 0; pairs.length < 100 && tries < 100; tries++) {
+      const orderIds = Array.from({ length: 1000 }, () => OrderId.generate());
+      for (let i = 1; i < orderIds.length; i++) {
+        if (orderIds[i].slice(0, 13) === orderIds[i - 1].slice(0, 13)) pairs.push([orderIds[i - 1], orderIds[i]]);
+      }
+    }
+    expect(pairs.length).toBeGreaterThanOrEqual(100);
+    expect(pairs.some(([earlier, later]) => later < earlier)).toBe(true);
+  });
+});
+
+describe('注文明細', () => {
+  const apple = ProductId.of('p-apple');
+  const make = (productId = apple, quantity = 2, unitPrice = 1080, taxRate = 8) =>
+    OrderLine.of(productId, Quantity.of(quantity), Amount.of(unitPrice), TaxRate.of(taxRate));
+
+  it('商品 ID・数量・単価・税率で作れ、それぞれ読める', () => {
+    const line = make();
+    expect([line.productId, line.quantity.value, line.unitPrice.value, line.taxRate.value]).toEqual([apple, 2, 1080, 8]);
+  });
+
+  it('数量 0 でも作れる (数量の 1 以上は注文が確かめる)', () => {
+    expect(make(apple, 0).quantity.value).toBe(0);
+  });
+
+  it('4 つの値がどれも同じなら equals で等しく、どれか 1 つが違えば等しくない', () => {
+    expect(make().equals(make())).toBe(true);
+    expect([make(ProductId.of('p-other')), make(apple, 3), make(apple, 2, 1050), make(apple, 2, 1080, 10)].map((other) => make().equals(other))).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ]);
+  });
 });
 
 describe('状態の隠し方', () => {
@@ -189,6 +246,7 @@ describe('状態の隠し方', () => {
     { name: '金額', make: () => Amount.of(1) },
     { name: '税率', make: () => TaxRate.of(8) },
     { name: '連絡先メールアドレス', make: () => ContactEmail.of('taro@example.com') },
+    { name: '注文明細', make: () => OrderLine.of(ProductId.of('p-1'), Quantity.of(1), Amount.of(1), TaxRate.of(8)) },
   ])('$name のインスタンスは、列挙できる自分のプロパティを持たない', ({ make }) => {
     expect(Object.keys(make())).toEqual([]);
   });
@@ -212,5 +270,16 @@ describe('仕様との境目', () => {
 
   it('連絡先メールアドレスは、仕様のスキーマと同じアドレスを通し、同じアドレスを断る', () => {
     expect(judgedDifferently(componentSchema(spec, 'ContactEmail'), emailForms, ContactEmail.of)).toEqual([]);
+  });
+
+  it('注文 ID の of は、仕様のスキーマが通す文字列を、表現の決まりの形でなくてもすべて通し、作った注文 ID は仕様も通す', () => {
+    // OrderId.of は文字列しか受けないので、仕様が断る値 (文字列でない値) は当てられない。judgedDifferently は使わない。
+    const specAccepts = createValidator().compile(componentSchema(spec, 'OrderId'));
+    const strings = ['', 'o-1', 'not-a-uuid', '01A194B4-978E-7C3A-9F21-6D4B8E2A1C05', '01a194b4-978e-7c3a-9f21-6d4b8e2a1c05'];
+    expect(strings.filter((value) => !specAccepts(value))).toEqual([]);
+    expect(strings.filter((value) => rejects(OrderId.of, value))).toEqual([]);
+    // 今の仕様はどの文字列も通すので、次の行は落ちない。仕様が上の文字列のどれかを断る形を持つと、まず上の文字列の expect が落ちる。
+    // 文字列をその形に合わせて書き直した後は、作った注文 ID が新しい形に合うかを次の行が見る
+    expect(specAccepts(OrderId.generate())).toBe(true);
   });
 });

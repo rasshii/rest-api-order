@@ -4,7 +4,7 @@
 
 ## 要るもの
 
-- Node.js 26 と Git と curl
+- Node.js 26 (26.1.0 以上) と Git と curl
 - 画面で呼ぶなら、[Bruno](https://www.usebruno.com/) のアプリ (コレクションは `bruno/` にあります)
 
 ## モックを起動する

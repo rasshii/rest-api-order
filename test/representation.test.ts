@@ -7,6 +7,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
+import { uuidV7Form } from './support/forms.ts';
 import { isRecord, loadSpec, refName } from './support/openapi.ts';
 
 interface KeyRow {
@@ -97,7 +98,7 @@ const taxRates = Array.isArray(propertySchema('OrderLine', 'taxRate').enum) ? (p
  */
 const typeChecks: Record<string, (value: unknown) => boolean> = {
   '文字列': (value) => typeof value === 'string' && value !== '',
-  '文字列 (UUIDv7)': (value) => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value),
+  '文字列 (UUIDv7)': (value) => typeof value === 'string' && uuidV7Form.test(value),
   '文字列 (UTC の日時)': (value) =>
     typeof value === 'string' &&
     /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(value) &&
