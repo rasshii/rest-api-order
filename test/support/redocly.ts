@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
-/** リポジトリの root。仕様と redocly.yaml の相対パスは、ここから解決する。 */
+/** サンプルリポジトリの root。仕様と redocly.yaml の相対パスは、ここから解決する。 */
 export const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 
 const cli = createRequire(import.meta.url).resolve('@redocly/cli/bin/cli.js');

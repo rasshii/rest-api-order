@@ -19,7 +19,7 @@ const servers = readServersFile(snippets);
 
 /**
  * 記事の例と同じ servers.json の待ち方でサーバーを起動し、fn の後に止める。
- * 起動のコマンドと置き場は、指定が無ければ .server とリポジトリの root。
+ * 起動のコマンドと置き場は、指定が無ければ .server とサンプルリポジトリの root。
  */
 async function withServer(
   name: string,
@@ -137,7 +137,7 @@ describe('Swagger UI の配信のサーバー', () => {
   }, 60_000);
 
   it('配る仕様のファイルが無いと 500 を返し、止まらない', async () => {
-    // リポジトリのファイルを動かさないよう、サーバーのディレクトリだけを一時のディレクトリに写し、仕様のファイルを置かずに起動する。
+    // サンプルリポジトリのファイルを動かさないよう、サーバーのディレクトリだけを一時のディレクトリに写し、仕様のファイルを置かずに起動する。
     const dir = mkdtempSync(join(tmpdir(), 'swagger-ui-'));
     try {
       cpSync(join(root, 'tools/swagger-ui'), join(dir, 'tools/swagger-ui'), { recursive: true });

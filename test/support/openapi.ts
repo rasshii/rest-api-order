@@ -12,7 +12,7 @@ import { parse } from 'yaml';
 import { runRedocly } from './redocly.ts';
 
 /**
- * 仕様の入口 (リポジトリの root からの相対パス)。テストのコードはこの名前で引く。
+ * 仕様の入口 (サンプルリポジトリの root からの相対パス)。テストのコードはこの名前で引く。
  * 次の 2 つのファイルも同じパスを書く。どちらも JSON でこの名前を引けないので、入口を変えたらそれらも直す。
  * - package.json の lint と bundle の script
  * - test/snippets/servers.json の spec (値を作るモックの応答を、どの仕様のスキーマで確かめるか)
@@ -22,7 +22,7 @@ export const specEntry = 'openapi/openapi.yaml';
 /**
  * 分けた仕様を一時のファイルに束ね、内部の参照 ('#/components/...') だけを持つ 1 つの文書にして返す。
  * npm run bundle が作る dist/ は読まない。元を直して束ね直し忘れると、テストが古い仕様を確かめて通るため。
- * entry はリポジトリの root からの相対パス。照合の土台の自己テストは、試しの仕様 (test/fixtures/) を渡す。
+ * entry はサンプルリポジトリの root からの相対パス。照合の土台の自己テストは、試しの仕様 (test/fixtures/) を渡す。
  */
 export function loadSpec(entry = specEntry): unknown {
   const dir = mkdtempSync(join(tmpdir(), 'rest-api-order-spec-'));

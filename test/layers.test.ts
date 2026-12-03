@@ -33,10 +33,17 @@ const allowedPackages: Partial<Record<Layer, readonly string[]>> = {
   application: [],
 };
 
-/** app/ からの相対パスの、最初のディレクトリが層。app/ 直下のファイルは root。 */
+/**
+ * app/ からの相対パスの、最初のディレクトリが層。app/ 直下のファイルは root。
+ * 表に無いディレクトリでは投げる。root に数えると、そこのファイルが app/ のどの層も、どのパッケージも import できてしまうため。
+ */
 function layerOf(pathInApp: string): Layer {
+  if (!pathInApp.includes(sep)) return 'root';
   const first = pathInApp.split(sep)[0];
-  return (layers as readonly string[]).includes(first) && pathInApp.includes(sep) ? (first as Layer) : 'root';
+  if (!(layers as readonly string[]).includes(first)) {
+    throw new Error(`app/${first}/ は層の表に無い。表に足して向きを決めるか、表にある層に置く`);
+  }
+  return first as Layer;
 }
 
 /** ファイルの import と export … from のモジュールの指定。 */

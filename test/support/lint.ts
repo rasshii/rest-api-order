@@ -8,7 +8,7 @@ import type { Dirent } from 'node:fs';
 import { join } from 'node:path';
 import { repoRoot, runRedocly } from './redocly.ts';
 
-/** 落ちる例の置き場。Redocly CLI はリポジトリの root で回すので、root からの相対パスで持つ。 */
+/** 落ちる例の置き場。Redocly CLI はサンプルリポジトリの root で回すので、root からの相対パスで持つ。 */
 export const fixtureDir = 'test/fixtures/lint';
 
 /** どの規則にも当たらない土台。落ちる例は、これの 1 か所 (1 つの応答・スキーマ・値) だけを変えたもの。 */

@@ -5,7 +5,7 @@ on:
     branches: [main]
   pull_request:
 
-# 書かない権限は none になる。checkout がリポジトリを読むのに要る contents の読み取りだけを渡す。
+# 書かない権限は none になる。checkout がサンプルリポジトリを読むのに要る contents の読み取りだけを渡す。
 permissions:
   contents: read
 
