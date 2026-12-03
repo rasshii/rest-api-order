@@ -278,8 +278,10 @@ describe('仕様との境目', () => {
     const strings = ['', 'o-1', 'not-a-uuid', '01A194B4-978E-7C3A-9F21-6D4B8E2A1C05', '01a194b4-978e-7c3a-9f21-6d4b8e2a1c05'];
     expect(strings.filter((value) => !specAccepts(value))).toEqual([]);
     expect(strings.filter((value) => rejects(OrderId.of, value))).toEqual([]);
-    // 今の仕様はどの文字列も通すので、次の行は落ちない。仕様が上の文字列のどれかを断る形を持つと、まず上の文字列の expect が落ちる。
-    // 文字列をその形に合わせて書き直した後は、作った注文 ID が新しい形に合うかを次の行が見る
+    /*
+     * 今の仕様はどの文字列も通すので、次の行は落ちない。仕様が上の文字列のどれかを断る形を持つと、まず上の文字列の expect が落ちる。
+     * 文字列をその形に合わせて書き直した後は、作った注文 ID が新しい形に合うかを次の行が見る
+     */
     expect(specAccepts(OrderId.generate())).toBe(true);
   });
 });

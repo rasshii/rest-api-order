@@ -50,7 +50,7 @@
 
 ## 動かすのに要るもの
 
-- Node.js 26 の 26.1.0 以上 (`.nvmrc` には `26` と書いてあり、下限の 26.1.0 は `package.json` の `engines` に書いてあります。注文 ID を作るのに、26.1.0 で足された `crypto.randomUUIDv7` を使います)
+- Node.js 26 の 26.1.0 以上 (`.nvmrc` には `26` と書いてあり、下限の 26.1.0 は `package.json` の `engines` に書いてあります。注文 ID を作るのに、26.1.0 で足された `crypto.randomUUIDv7` を使います。npm の文書では、`engine-strict` を設定していなければ `engines` は助言だけです。npm 11.20.0 で、`engines` に合わない Node.js から `npm ci` を流すと、警告 (`EBADENGINE`) を出して進みました。`crypto.randomUUIDv7` の無い Node.js 24.15.0 で `npm test` を流すと、注文 ID を作るテストが `TypeError: randomUUIDv7 is not a function` で落ちました)
 - curl
 - bash と find と ps (テストが使います)。macOS と Linux のシェルで動かします。Windows では WSL の中で動かしてください
 
