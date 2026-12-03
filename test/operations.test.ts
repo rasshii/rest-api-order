@@ -1,6 +1,7 @@
 /*
  * ユースケースから API の操作までの対応表 (docs/api-design/operations.yaml) が、要件・モデル・エンドポイントの文書と
- * 食い違わないことを確かめる。表は文書の語と名前を写したものなので、片方だけを直すと、別のものを指すようになるため。
+ * 食い違わないことと、集約のメソッドがアプリのドメインのクラスにあることを確かめる。
+ * 表は文書とコードの語と名前を写したものなので、片方だけを直すと、別のものを指すようになるため。
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -150,6 +151,27 @@ it('集約のメソッドが、ドメインモデルのクラス図のクラス�
     if (operation.aggregateMethod === undefined) continue;
     const [className, methodName] = operation.aggregateMethod.split('.');
     expect(classMembers(className), operation.aggregateMethod).toContainEqual(expect.stringMatching(new RegExp(`^${methodName}\\(`)));
+  }
+});
+
+/*
+ * 集約のメソッドを、アプリのコード (app/domain/) とも照らす。クラス名を kebab-case にしたファイル (Order は order.ts、OrderLine は order-line.ts) から、
+ * クラス名と同じ名前の export を読み、static のメソッドかインスタンスのメソッドとして持つかを見る。
+ * 仕様と対応表に操作を先に足し、まだ実装しない操作 (501 を返すハンドラ) を置くときは、その操作の行を除く
+ * (除く操作は、501 を返すハンドラの側に 1 か所の一覧を置いて、ここから読む)。今は、そういう操作が無いので、すべての行を照らす。
+ */
+it('集約のメソッドが、アプリのドメインのクラスにある', async () => {
+  const operations = loadedOperations();
+  const methods = operations.flatMap((operation) => operation.aggregateMethod ?? []);
+  expect(methods.length).toBeGreaterThan(0);
+  for (const aggregateMethod of methods) {
+    const [className, methodName] = aggregateMethod.split('.');
+    const file = className.replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase();
+    const module: Record<string, unknown> = await import(`../app/domain/${file}.ts`);
+    const owner = module[className];
+    expect(typeof owner, `${aggregateMethod} のクラス (app/domain/${file}.ts)`).toBe('function');
+    const members = owner as { [name: string]: unknown; prototype: Record<string, unknown> };
+    expect(typeof members[methodName] === 'function' || typeof members.prototype[methodName] === 'function', aggregateMethod).toBe(true);
   }
 });
 

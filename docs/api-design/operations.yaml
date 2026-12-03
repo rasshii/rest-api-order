@@ -5,7 +5,8 @@
 # 状態を変えるユースケースは command と aggregateMethod を持ち、読むだけのユースケースは readModel を持つ。
 # aggregateMethod には、コマンドを受ける集約のメソッドを 1 つ書く (同じコマンドで変わるほかの集約のメソッドは書かない)。
 # 1 周目は、1 つのユースケースを 1 つの操作に写す。
-# test/operations.test.ts が、この表と上の文書が食い違わないことを確かめる。アプリは実行時にこのファイルを読まない。
+# test/operations.test.ts が、この表と上の文書が食い違わないことと、aggregateMethod がアプリのドメインのクラス (app/domain/) にあることを確かめる。
+# アプリは実行時にこのファイルを読まない。
 operations:
   - useCase: 注文する
     command: 注文する

@@ -129,6 +129,30 @@ describe('出力のそろえ方', () => {
     expect(normalizeOutput('Date: yesterday\n')).toBe('Date: yesterday\n');
   });
 
+  it('アプリが作った注文 ID と注文日時を、Location の行と本文の行の頭でだけ例の値にし、形が違えば置き換えない', () => {
+    const made = '0199b1c2-3d4e-7f60-8a1b-2c3d4e5f6a7b';
+    const body = (orderId: string, placedAt: string) => `{"orderId":"${orderId}","status":"PENDING","placedAt":"${placedAt}","total":3810}`;
+    const actual = [
+      `location: /orders/${made}`,
+      body(made, '2026-12-03T04:05:06.789Z'),
+      // 置き換えない形: 大文字・version 4・行の頭でない・注文日時の秒の小数が無い
+      `location: /orders/${made.toUpperCase()}`,
+      'location: /orders/0199b1c2-3d4e-4f60-8a1b-2c3d4e5f6a7b',
+      ` ${body(made, '2026-12-03T04:05:06.789Z')}`,
+      body(made, '2026-12-03T04:05:06Z'),
+    ].join('\n');
+    expect(normalizeOutput(actual)).toBe(
+      [
+        'location: /orders/01a194b4-978e-7c3a-9f21-6d4b8e2a1c05',
+        body('01a194b4-978e-7c3a-9f21-6d4b8e2a1c05', '2026-11-01T01:23:45.678Z'),
+        `location: /orders/${made.toUpperCase()}`,
+        'location: /orders/0199b1c2-3d4e-4f60-8a1b-2c3d4e5f6a7b',
+        ` ${body(made, '2026-12-03T04:05:06.789Z')}`,
+        body(made, '2026-12-03T04:05:06Z'),
+      ].join('\n'),
+    );
+  });
+
   it('Redocly CLI の lint と bundle の所要時間を、数でも <test> でも固定の値にし、行の形が違えば置き換えない', () => {
     const actual = [
       'openapi/openapi.yaml: validated in 48ms',

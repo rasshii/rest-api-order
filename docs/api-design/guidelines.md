@@ -22,13 +22,13 @@
 | 認証の要らない操作には、操作ごとに `security: []` を書く。最上位には書かない | この文書 | lint: `security-defined` / lint: `rule/root-no-security` |
 | 仕様の例は、置いた場所のスキーマに合わせる | この文書 | lint: `no-invalid-media-type-examples` / lint: `no-invalid-parameter-examples` / lint: `no-invalid-schema-examples` / テスト: `test/openapi.test.ts` の「仕様の名前付きの例が、置かれた場所のスキーマに合い、どれもどこかに置かれている」 |
 | スキーマの例は `examples` に書き、`example` を使わない | この文書 | lint: `rule/schema-no-example` |
-| 仕様の `title`・`summary`・`description` に、用語集 (`docs/glossary.yaml`) の使わない語を書かない | この文書 | lint: `rule/glossary-avoid` / テスト: `test/glossary.test.ts` の「docs/ の文書と仕様に、用語集の使わない語が無い」 |
+| 仕様の `title`・`summary`・`description` に、用語集 (`docs/glossary.yaml`) の使わない語を書かない | この文書 | lint: `rule/glossary-avoid` / テスト: `test/glossary.test.ts` の「docs/ の文書と仕様とアプリのコードに、用語集の使わない語が無い」 |
 | スキーマは、JSON Schema の draft-07 と 2020-12 で同じに働くキーワードだけで書く | この文書 | 人が見る |
 | スキーマの中の `$ref` の隣には、`description` だけを書く | この文書 | テスト: `test/openapi.test.ts` の「スキーマを指す $ref の隣には、description のほかのキーワードが無い」 |
 
 - `no-empty-servers` は `servers` が空でないことだけを見るので、`/` にしたことは人が見る
 - 認証の要らない操作の `security: []` を最上位に書くと、lint の `security-defined` は、後で足した操作に `security` が無くても落とさない (最上位の `security` があれば、操作ごとには確かめない)。そこで最上位の `security` を `rule/root-no-security` で落とし、操作ごとに書かせる。操作ごとに書けば、`security` を書き忘れた操作で落ちる。OpenAPI 3.1.2 で、操作の空の `security` は最上位の宣言を取り除き、最上位の一覧は不完全でよいとされるので、認証が要らないことを言い切れるのは操作ごとの書き方になる
-- スキーマの `example` は、OpenAPI 3.1.2 で非推奨になり、JSON Schema の `examples` を使うよう求められている。このリポジトリのテストの検証器 (Ajv の JSON Schema 2020-12 の検証器) も、`example` を知らないキーワードとして誤りにする。パラメータ・ヘッダ・メディアタイプの `example` は非推奨でないので、この規約に入れない
+- スキーマの `example` は、OpenAPI 3.1.2 で非推奨になり、JSON Schema の `examples` を使うよう求められている。このサンプルリポジトリのテストの検証器 (Ajv の JSON Schema 2020-12 の検証器) も、`example` を知らないキーワードとして誤りにする。パラメータ・ヘッダ・メディアタイプの `example` は非推奨でないので、この規約に入れない
 - `title`・`summary`・`description` の語は lint が探すが、lint は `$ref` と並べた `description` と YAML のコメントを見ないので、テストが仕様のファイルの文字としても探す
 - 2020-12 にしか無いキーワード (`prefixItems`・`unevaluatedProperties` など) は、仕様を読む道具の一部が検証しない。使うときは、道具ごとに確かめてから、この規約を直す
 - スキーマの中の `$ref` の隣のキーワードは、道具によって扱いが違う。アプリ (fastify-openapi-glue) は参照を参照先で置き換えて隣を捨て、モック (Prism) とテストの検証器は参照先と合わせて当てる。隣に制約 (`maxLength` など) を書くと、アプリでだけ効かない。参照する場所で制約を足すときは、`allOf` の枝に `type` と一緒に書く (アプリの検証器は strict なので、`type` の無い枝の `maxLength` を誤りにして起動しない)。lint (Redocly の configurable rule) は `$ref` と並べた `description` に当たらなかったので、この規約もテストで守る

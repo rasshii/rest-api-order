@@ -9,7 +9,10 @@ import { fileURLToPath } from 'node:url';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { buildApp } from '../app/app.ts';
+import { Quantity } from '../app/domain/quantity.ts';
+import { acceptancePreconditions } from '../app/infrastructure/catalog.ts';
 import { buildTestApp } from './support/app.ts';
+import { memoryDependencies } from './support/dependencies.ts';
 import { isRecord, loadSpec } from './support/openapi.ts';
 
 function read(path: string): string {
@@ -22,10 +25,12 @@ const spec: Record<string, unknown> = loaded;
 const request = JSON.parse(read('examples/orders/place-order-request.json')) as { contactEmail: string; lines: { productId: string; quantity: number }[] };
 const order = JSON.parse(read('examples/orders/order.json')) as Record<string, unknown> & { orderId: string };
 const line = request.lines[0];
+/** 前提の商品を、在庫を多くして入れたもの。このファイルのテストは在庫を見ないので、受け付ける注文が続いても在庫不足にしない。 */
+const catalog = acceptancePreconditions.map(({ product }) => ({ product, quantity: Quantity.of(1000) }));
 
 let app: FastifyInstance;
 beforeAll(async () => {
-  app = await buildTestApp(spec);
+  app = await buildTestApp(spec, await memoryDependencies(catalog));
 });
 afterAll(async () => {
   await app.close();
@@ -96,28 +101,44 @@ it('Content-Type が application/json で本文の無い注文は、本文が JS
 });
 
 it('本文のスキーマの無い操作と、一覧に無いパスは、メディアタイプで断らない', async () => {
+  // 注文が無いので、ハンドラまで届けば 404 (Order not found) になる。415 にならないことを見る。
   const get = await app.inject({ method: 'GET', url: `/orders/${order.orderId}`, headers: { 'content-type': 'text/plain' } });
-  expect(get.statusCode).toBe(200);
+  expect(get.statusCode).toBe(404);
+  expect(get.json().message).toBe('Order not found');
   const unknownPath = await app.inject({ method: 'POST', url: '/nowhere', headers: { 'content-type': 'text/plain' }, payload: 'x' });
   expect(unknownPath.statusCode).toBe(404);
 });
 
-/** 仕様の名前付きの例 order (仮のハンドラが返す注文) を書き換えた仕様。 */
-function specWithOrder(change: (order: Record<string, unknown>) => void): Record<string, unknown> {
-  const changed = structuredClone(spec);
-  const examples = isRecord(changed.components) ? changed.components.examples : undefined;
-  const example = isRecord(examples) && isRecord(examples.order) ? examples.order.value : undefined;
-  if (!isRecord(example)) throw new Error('束ねた仕様に、名前付きの例 order の値が無い');
-  change(example);
-  return changed;
+/**
+ * 注文を確かめるの成功の応答の本文を、直列化と応答の検証の前に書き換える hook を足すための beforeRoutes。
+ * ハンドラが仕様から外れた本文を返したときを作る。アプリ全体の preSerialization の hook は、ルートの hook (応答の検証) より先に呼ばれる。
+ */
+function breakingGetOrder(change: (body: Record<string, unknown>) => void) {
+  return async (target: FastifyInstance) => {
+    target.addHook('preSerialization', async (request, _reply, payload) => {
+      if (request.method !== 'GET' || !isRecord(payload)) return payload;
+      const changed = structuredClone(payload);
+      change(changed);
+      return changed;
+    });
+  };
+}
+
+/** 受け付けた注文を、注文を確かめるで読む。注文するの応答は書き換えない (hook は GET だけを書き換える)。 */
+async function placeAndGet(target: FastifyInstance) {
+  const placed = await target.inject({ method: 'POST', url: '/orders', payload: request });
+  expect(placed.statusCode).toBe(201);
+  return target.inject({ method: 'GET', url: String(placed.headers.location) });
 }
 
 it('テストのアプリは、仕様から外れた成功の応答を 500 にする', async () => {
-  const broken = await buildTestApp(specWithOrder((example) => {
-    example.total = '3810';
-  }));
+  const broken = await buildTestApp(spec, await memoryDependencies(catalog), {
+    beforeRoutes: breakingGetOrder((body) => {
+      body.total = '3810';
+    }),
+  });
   try {
-    const response = await broken.inject({ method: 'GET', url: `/orders/${order.orderId}` });
+    const response = await placeAndGet(broken);
     expect(response.statusCode).toBe(500);
     expect(response.json().code).toBe('FST_RESPONSE_VALIDATION_FAILED_VALIDATION');
   } finally {
@@ -126,23 +147,25 @@ it('テストのアプリは、仕様から外れた成功の応答を 500 に�
 });
 
 it('応答の検証が無いと、直列化は変えられる値を変えて 200 で返し、変えられない値と必須のキーの欠けは 500 にする', async () => {
-  const coerced = await buildApp(specWithOrder((example) => {
-    example.total = '3810';
-  }));
-  const unconvertible = await buildApp(specWithOrder((example) => {
-    example.total = 'abc';
-  }));
-  const missing = await buildApp(specWithOrder((example) => {
-    delete example.orderId;
-  }));
+  const withoutValidation = async (change: (body: Record<string, unknown>) => void) =>
+    buildApp(spec, await memoryDependencies(catalog), { beforeRoutes: breakingGetOrder(change) });
+  const coerced = await withoutValidation((body) => {
+    body.total = '3810';
+  });
+  const unconvertible = await withoutValidation((body) => {
+    body.total = 'abc';
+  });
+  const missing = await withoutValidation((body) => {
+    delete body.orderId;
+  });
   try {
-    const ok = await coerced.inject({ method: 'GET', url: `/orders/${order.orderId}` });
+    const ok = await placeAndGet(coerced);
     expect(ok.statusCode).toBe(200);
     expect(ok.json().total).toBe(3810);
-    const notInteger = await unconvertible.inject({ method: 'GET', url: `/orders/${order.orderId}` });
+    const notInteger = await placeAndGet(unconvertible);
     expect(notInteger.statusCode).toBe(500);
     expect(notInteger.json().message).toBe('The value "abc" cannot be converted to an integer.');
-    const failed = await missing.inject({ method: 'GET', url: `/orders/${order.orderId}` });
+    const failed = await placeAndGet(missing);
     expect(failed.statusCode).toBe(500);
     expect(failed.json().message).toBe('"orderId" is required!');
   } finally {

@@ -8,6 +8,18 @@ const rules: { pattern: RegExp; replacement: Replacement }[] = [
   // HTTP の応答の Date ヘッダ (curl -i・-I の出力)
   { pattern: /^Date: [A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/gm, replacement: 'Date: Sat, 31 Oct 2026 09:00:00 GMT' },
   /*
+   * アプリが作る注文 ID (小文字の UUIDv7) と注文日時を、仕様の例の注文の値にする。当てるのは、注文するの応答の Location の行と、
+   * 注文の表現の本文の行の頭 (orderId・status・placedAt の並び) だけで、本文のほかの値 (注文明細・合計・消費税額) は比べる。
+   */
+  {
+    pattern: /^location: \/orders\/[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/gm,
+    replacement: 'location: /orders/01a194b4-978e-7c3a-9f21-6d4b8e2a1c05',
+  },
+  {
+    pattern: /^\{"orderId":"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}","status":"PENDING","placedAt":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z",/gm,
+    replacement: '{"orderId":"01a194b4-978e-7c3a-9f21-6d4b8e2a1c05","status":"PENDING","placedAt":"2026-11-01T01:23:45.678Z",',
+  },
+  /*
    * Redocly CLI の lint と bundle の所要時間。NODE_ENV が test のとき (Vitest はそうする) は、数でなく <test> と出す。
    * テストの中でも読者の端末でも同じ期待値になるよう、どちらも同じ値にそろえる。
    */

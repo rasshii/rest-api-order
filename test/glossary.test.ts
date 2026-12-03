@@ -1,10 +1,10 @@
 /*
- * docs/ の文書と仕様 (openapi/) に、用語集 (docs/glossary.yaml) の使わない語が無いことと、
+ * docs/ の文書と仕様 (openapi/) とアプリのコード (app/) に、用語集 (docs/glossary.yaml) の使わない語が無いことと、
  * 仕様の lint の規則 (redocly.yaml の rule/glossary-avoid) が用語集の使わない語をどれも探すことを確かめる。
  * 同じものを別の語で書くと、読む人は別のものを指していると受け取るため。
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, it } from 'vitest';
 import { parse } from 'yaml';
@@ -72,15 +72,21 @@ const names = glossary.terms.map((term) => term.name);
 const root = fileURLToPath(new URL('../', import.meta.url));
 
 /**
- * 使わない語を探すファイルを、リポジトリの root からの相対パスで返す。docs/ の .md と .yaml (用語集そのものを除く) と、仕様の openapi/ の .yaml。
+ * 使わない語を探すファイルを、サンプルリポジトリの root からの相対パスで返す。docs/ の .md と .yaml (用語集そのものを除く) と、仕様の openapi/ の .yaml と、
+ * アプリの app/ の .ts (仕様から作る app/generated/ を除く)。
  * 仕様は lint の規則も探すが、lint は $ref の隣の description と YAML のコメントを見ないので、ファイルの文字としても探す。
+ * アプリのコードも、文書と同じく書いたとおりの綴りで探す。大文字小文字をそろえないので、Stock は当たり、stock で始まる名前は当たらない。
+ * test/ は入れない (このファイルが、探し方の説明に使わない語を書くため)。
  */
 function searchedFiles(): string[] {
   const under = (dir: string, extensions: string[]) =>
     readdirSync(join(root, dir), { recursive: true, encoding: 'utf8' })
       .filter((file) => extensions.some((extension) => file.endsWith(extension)))
       .map((file) => join(dir, file));
-  return [...under('docs', ['.md', '.yaml']), ...under('openapi', ['.yaml'])].filter((file) => file !== join('docs', 'glossary.yaml')).sort();
+  const excluded = [join('docs', 'glossary.yaml')];
+  return [...under('docs', ['.md', '.yaml']), ...under('openapi', ['.yaml']), ...under('app', ['.ts'])]
+    .filter((file) => !excluded.includes(file) && !file.startsWith(join('app', 'generated') + sep))
+    .sort();
 }
 
 /**
@@ -103,13 +109,14 @@ it('用語集の形が崩れておらず、語が重ならず、使わない語�
   expect(avoided.filter((word) => names.includes(word))).toEqual([]);
 });
 
-it('docs/ の文書と仕様に、用語集の使わない語が無い', () => {
+it('docs/ の文書と仕様とアプリのコードに、用語集の使わない語が無い', () => {
   // 用語集の形が崩れると語の一覧が空になり、この it だけを回したときに何も探さずに通るので、ここでも確かめる。
   expect(problems).toEqual([]);
   expect(glossary.terms.flatMap((term) => term.avoid ?? []).length).toBeGreaterThan(0);
   const files = searchedFiles();
   expect(files.filter((file) => file.endsWith('.md')).length).toBeGreaterThan(0);
   expect(files.filter((file) => file.startsWith('openapi')).length).toBeGreaterThan(0);
+  expect(files.filter((file) => file.startsWith(join('app', 'domain'))).length).toBeGreaterThan(0);
   const found: string[] = [];
   for (const file of files) {
     const text = readFileSync(join(root, file), 'utf8');
