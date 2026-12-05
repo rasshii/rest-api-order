@@ -1,0 +1,11 @@
+description: 本文が、サーバーの受け付ける大きさを超える。
+allOf:
+  - $ref: ./Problem.yaml
+  - type: object
+    properties:
+      type:
+        const: about:blank
+      title:
+        const: Content Too Large
+      status:
+        const: 413

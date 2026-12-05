@@ -59,10 +59,15 @@ const standardMembers = ['type', 'title', 'status', 'detail'];
 
 /** RFC 9110 のステータスコードの名前。about:blank の題はこれと同じにする。表に about:blank の行を足したら、ここにも足す。 */
 const statusNames: Record<number, string> = {
+  400: 'Bad Request',
   404: 'Not Found',
   405: 'Method Not Allowed',
   406: 'Not Acceptable',
+  408: 'Request Timeout',
+  413: 'Content Too Large',
   415: 'Unsupported Media Type',
+  431: 'Request Header Fields Too Large',
+  501: 'Not Implemented',
 };
 
 /** RFC 6901 の 3 節の ABNF を写した、JSON Pointer の文字列の形。空文字列は本文全体を指す。 */

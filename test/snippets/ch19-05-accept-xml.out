@@ -1,0 +1,8 @@
+HTTP/1.1 406 Not Acceptable
+content-type: application/problem+json
+content-length: 60
+Date: Sat, 31 Oct 2026 09:00:00 GMT
+Connection: keep-alive
+Keep-Alive: timeout=72
+
+{"type":"about:blank","title":"Not Acceptable","status":406}

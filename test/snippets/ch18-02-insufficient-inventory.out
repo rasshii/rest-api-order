@@ -1,8 +1,8 @@
 HTTP/1.1 400 Bad Request
-content-type: application/json; charset=utf-8
-content-length: 75
+content-type: application/problem+json
+content-length: 209
 Date: Sat, 31 Oct 2026 09:00:00 GMT
 Connection: keep-alive
 Keep-Alive: timeout=72
 
-{"statusCode":400,"error":"Bad Request","message":"Insufficient inventory"}
+{"type":"/problems/insufficient-inventory","title":"Insufficient inventory","status":400,"detail":"1 product in the order does not have enough inventory.","productIds":["01a0f4c2-c7e8-7b22-a963-4dae1f203b45"]}

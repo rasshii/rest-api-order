@@ -1,6 +1,6 @@
 HTTP/1.1 201 Created
 location: /orders/01a194b4-978e-7c3a-9f21-6d4b8e2a1c05
-content-type: application/json; charset=utf-8
+content-type: application/json
 content-length: 376
 Date: Sat, 31 Oct 2026 09:00:00 GMT
 Connection: keep-alive

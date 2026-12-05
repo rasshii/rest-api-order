@@ -1,8 +1,8 @@
 HTTP/1.1 400 Bad Request
-content-type: application/json; charset=utf-8
-content-length: 68
+content-type: application/problem+json
+content-length: 215
 Date: Sat, 31 Oct 2026 09:00:00 GMT
 Connection: keep-alive
 Keep-Alive: timeout=72
 
-{"statusCode":400,"error":"Bad Request","message":"Invalid request"}
+{"type":"/problems/invalid-request","title":"Invalid request","status":400,"detail":"The request body has an error.","errors":[{"pointer":"/lines/1/productId","detail":"Must not repeat a product of another line."}]}

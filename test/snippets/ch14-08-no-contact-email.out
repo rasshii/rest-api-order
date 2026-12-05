@@ -1,8 +1,8 @@
 HTTP/1.1 400 Bad Request
-content-type: application/json; charset=utf-8
-content-length: 128
+content-type: application/problem+json
+content-length: 180
 Date: Sat, 31 Oct 2026 09:00:00 GMT
 Connection: keep-alive
 Keep-Alive: timeout=72
 
-{"statusCode":400,"code":"FST_ERR_VALIDATION","error":"Bad Request","message":"body must have required property 'contactEmail'"}
+{"type":"/problems/invalid-request","title":"Invalid request","status":400,"detail":"The request body has an error.","errors":[{"pointer":"/contactEmail","detail":"Is required."}]}

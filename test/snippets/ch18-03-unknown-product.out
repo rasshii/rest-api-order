@@ -1,8 +1,8 @@
 HTTP/1.1 400 Bad Request
-content-type: application/json; charset=utf-8
-content-length: 68
+content-type: application/problem+json
+content-length: 182
 Date: Sat, 31 Oct 2026 09:00:00 GMT
 Connection: keep-alive
 Keep-Alive: timeout=72
 
-{"statusCode":400,"error":"Bad Request","message":"Unknown product"}
+{"type":"/problems/unknown-product","title":"Unknown product","status":400,"detail":"1 product in the order is not registered.","productIds":["01a0f4c2-d1a0-7c33-b874-5ebf20314c56"]}

@@ -3,7 +3,7 @@
  * 仕様は loadSpec で一時のファイルに束ねて読む (dist/ は読まない。元を直して束ね直し忘れると、古い仕様で通るため)。
  * ハンドラのクラスのメソッドが、対応表と仕様の operationId とそろうことも確かめる。
  * glue はハンドラの無い operationId でも警告なしで起動し、呼ばれたときに初めて 500 を返すので、起動できることは欠けが無いことの証しにならない。
- * 注文するの失敗と注文が無いことは、ステータスコードと問題の型の題 (message) を確かめる。本文は Fastify の既定の形で、問題の詳細の形にはまだしていない。
+ * 注文するの失敗と注文が無いことは、ステータスコードと問題の型 (type) を確かめる。問題の詳細の中身は test/failures.test.ts が確かめる。
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -117,22 +117,22 @@ it('注文を確かめるは、受け付けた注文を、Location の URL で 2
   expect(response.json()).toEqual(placed.json());
 });
 
-it('無い注文 ID では、注文を確かめるが 404 と題の Order not found を返す', async () => {
+it('無い注文 ID では、注文を確かめるが 404 と問題の型 order-not-found を返す', async () => {
   const { app } = await appWith();
   const response = await app.inject({ method: 'GET', url: `/orders/${order.orderId}` });
   expect(response.statusCode).toBe(404);
-  expect(response.json().message).toBe('Order not found');
+  expect(response.json().type).toBe('/problems/order-not-found');
 });
 
 it.each([
-  ['登録されていない商品がある', [{ productId: apple, quantity: 1 }, { productId: unregistered, quantity: 1 }], 'Unknown product'],
-  ['在庫が数量より少ない商品がある', [{ productId: container, quantity: 4 }], 'Insufficient inventory'],
-  ['同じ商品の注文明細が 2 つある', [{ productId: apple, quantity: 1 }, { productId: apple, quantity: 1 }], 'Invalid request'],
-])('%s注文は、400 と問題の型の題で断り、注文を記録しない', async (_label, lines, title) => {
+  ['登録されていない商品がある', [{ productId: apple, quantity: 1 }, { productId: unregistered, quantity: 1 }], '/problems/unknown-product'],
+  ['在庫が数量より少ない商品がある', [{ productId: container, quantity: 4 }], '/problems/insufficient-inventory'],
+  ['同じ商品の注文明細が 2 つある', [{ productId: apple, quantity: 1 }, { productId: apple, quantity: 1 }], '/problems/invalid-request'],
+])('%s注文は、400 と問題の型で断り、注文を記録しない', async (_label, lines, type) => {
   const { app, dependencies } = await appWith();
   const response = await placeOrder(app, { contactEmail: placeOrderRequest.contactEmail, lines });
   expect(response.statusCode).toBe(400);
-  expect(response.json().message).toBe(title);
+  expect(response.json().type).toBe(type);
   expect(await dependencies.orders.findById(OrderId.of(order.orderId))).toBeUndefined();
 });
 
@@ -145,8 +145,8 @@ it('注文明細の上限は 100 で、100 の注文は受け付け、101 の注
   expect(hundred.json().lines).toHaveLength(100);
   const hundredOne = await placeOrder(app, { contactEmail: placeOrderRequest.contactEmail, lines });
   expect(hundredOne.statusCode).toBe(400);
-  expect(hundredOne.json().code).toBe('FST_ERR_VALIDATION');
-  expect(hundredOne.json().message).toBe('body/lines must NOT have more than 100 items');
+  expect(hundredOne.json().type).toBe('/problems/invalid-request');
+  expect(hundredOne.json().errors).toEqual([{ pointer: '/lines', detail: 'Must have 1 to 100 lines.' }]);
 });
 
 /**
@@ -179,7 +179,7 @@ it('在庫が 1 の商品に、1 個の注文を同時に 2 件送ると、受�
   const body = { contactEmail: placeOrderRequest.contactEmail, lines: [{ productId: apple, quantity: 1 }] };
   const responses = await Promise.all([placeOrder(app, body), placeOrder(app, body)]);
   expect(responses.map((response) => response.statusCode).sort()).toEqual([201, 400]);
-  expect(responses.find((response) => response.statusCode === 400)?.json().message).toBe('Insufficient inventory');
+  expect(responses.find((response) => response.statusCode === 400)?.json().type).toBe('/problems/insufficient-inventory');
   expect((await dependencies.inventories.findByProductId(ProductId.of(apple)))?.quantity.value).toBe(0);
 });
 

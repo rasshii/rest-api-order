@@ -6,6 +6,7 @@ import type { OrderService, PlaceOrderFailure } from '../application/order-servi
 import { OrderId } from '../domain/ids.ts';
 import type { RouteHandlers } from '../generated/fastify.gen.ts';
 import { toOrderRepresentation, toPlaceOrderCommand } from './order-representation.ts';
+import { duplicateProductDetail, insufficientInventory, invalidRequest, orderNotFound, ProblemError, unknownProduct } from './problems.ts';
 
 /**
  * operationId ごとのリクエストと応答の型。hey-api が仕様から作った RouteHandlers から引く。
@@ -34,35 +35,21 @@ export class OrderHandlers implements RouteHandlers {
   async getOrder(request: Request<'getOrder'>, reply: Reply<'getOrder'>) {
     const result = await this.#service.getOrder(OrderId.of(request.params.orderId));
     if (!result.ok) {
-      throw new StatusCodeError(404, 'Order not found');
+      throw new ProblemError(orderNotFound());
     }
     return reply.code(200).send(toOrderRepresentation(result.value));
   }
 }
 
-/**
- * ステータスコードを持つ誤り。Fastify は statusCode を応答のステータスコードにし、本文は既定の形 ({ statusCode, error, message }) で返す。
- * 失敗の種類 (docs/api-design/problems.md の問題の型) は、まだ message の文でしか伝えない。問題の詳細の形には写していない。
- */
-class StatusCodeError extends Error {
-  readonly statusCode: 400 | 404;
-
-  constructor(statusCode: 400 | 404, message: string) {
-    super(message);
-    this.name = 'StatusCodeError';
-    this.statusCode = statusCode;
-  }
-}
-
-/** 注文するの失敗を、失敗の一覧 (docs/api-design/problems.md) のステータスコードと問題の型の題の誤りにする。 */
-function placeOrderError(failure: PlaceOrderFailure): StatusCodeError {
+/** 注文するの失敗を、失敗の一覧 (docs/api-design/problems.md) の問題の詳細を持つ誤りにする。 */
+function placeOrderError(failure: PlaceOrderFailure): ProblemError {
   switch (failure.kind) {
     case 'duplicateProduct':
-      return new StatusCodeError(400, 'Invalid request');
+      return new ProblemError(invalidRequest({ pointer: `/lines/${failure.lineIndex}/productId`, detail: duplicateProductDetail }));
     case 'unknownProduct':
-      return new StatusCodeError(400, 'Unknown product');
+      return new ProblemError(unknownProduct(failure.productIds));
     case 'insufficientInventory':
-      return new StatusCodeError(400, 'Insufficient inventory');
+      return new ProblemError(insufficientInventory(failure.productIds));
     default: {
       // 失敗の種類を足して case を書き忘れると、ここが型の誤りになる。
       const unhandled: never = failure;

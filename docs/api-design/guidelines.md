@@ -58,7 +58,7 @@
 | 型と、スキーマで書ける範囲の正本は仕様のスキーマにし、表の型の列は要約にする | `representation.md` のキー | 人が見る |
 | リクエストは表に無いキーを断り、応答には後からキーを足す | `representation.md` の形 | テスト: `test/openapi.test.ts` の「リクエストのスキーマは知らないキーを断り、表現のスキーマは知らないキーを通す」 |
 | null を使わず、値が無いことはキーを省いて表す | `representation.md` の値の形 | テスト: `test/representation.test.ts` の「例に null が無い (配列の要素も含めて)」 / 人が見る |
-| リクエストの本文は `application/json` で受け付け、応答のメディアタイプは `Accept` で選ぶ (受け入れないと 406、本文が違うと 415) | `representation.md` のメディアタイプ | 人が見る |
+| リクエストの本文は `application/json` で受け付け、応答のメディアタイプは `Accept` で選ぶ (受け入れないと 406、本文のメディアタイプが違うか `Content-Type` が無いと 415) | `representation.md` のメディアタイプ | テスト: `test/negotiation.test.ts` の「Accept の判定は、表現の決まりの境目の表のとおり」 / テスト: `test/failures.test.ts` の「Accept が application/json を受け入れない注文するは、406 を返し、注文を記録しない」 / テスト: `test/validation.test.ts` の「本文のスキーマに無いメディアタイプの注文は、Content-Type の無いものも本文の無いものも、415 で断り、Accept に application/json を返す」 / テスト: `test/failures.test.ts` の「成功の応答の Content-Type は charset の無い application/json」 |
 
 - ドメインの値を運ぶキーに当たらないのは、RFC 9457 が定める問題の詳細のメンバー (`type`・`title`・`status`・`detail`・`instance`) と、RFC 9457 の例にそろえたメンバー (`errors` と、その要素の `pointer`・`detail`)。問題の詳細の `status` は HTTP のステータスコードで、用語集の状態 (`status`、注文の状態) とは別のもの
 - メディアタイプの決まりの正本は `representation.md`。`problems.md` の失敗の一覧は、その失敗をステータスコードと問題の型に写し、`endpoints.md` の一覧の失敗の列は、`problems.md` を要約する
@@ -70,11 +70,11 @@
 
 | 規約 | 決めた文書 | 守り方 |
 | --- | --- | --- |
-| 誤りの応答 (4xx も 5xx も) は、本文に `application/problem+json` の問題の詳細を返す | `problems.md` | lint: `rule/error-responses-have-content` / lint: `rule/error-responses-problem-json` / 人が見る |
+| 誤りの応答 (4xx も 5xx も) は、本文に `application/problem+json` の問題の詳細を返す | `problems.md` | lint: `rule/error-responses-have-content` / lint: `rule/error-responses-problem-json` / テスト: `test/failures.test.ts` の「失敗の一覧の行のうち inject で起こせる行ごとに、一覧の問題の型とステータスコードの問題の詳細を返す」 / テスト: `test/failures.test.ts` の「HTTP のパーサの段の失敗は、実際の HTTP で、一覧の問題の型とステータスコードの問題の詳細を Date 付きで返し、接続を閉じる」 / テスト: `test/failures.test.ts` の「ヘッダを決まった時間のうちに送り終えない要求は、パーサの段と同じく、一覧の問題の詳細を Date 付きでソケットに書き、接続を閉じる」 / 人が見る |
 | 応答の範囲のキーは、大文字の X で書く (`4XX`) | この文書 | lint: `rule/response-range-key-uppercase` |
-| 失敗ごとのステータスコードと問題の型は、失敗の一覧と問題の型の表に従う | `problems.md` の失敗の一覧・問題の型 | テスト: `test/problems.test.ts` の「失敗の一覧の行とユースケースの別の流れの行はどれも決めた形で書かれ、別の流れは use-cases.md に 1 回ずつで、どれも失敗の一覧にちょうど 1 回あり、一覧の型とステータスコードの組は問題の型の表にあり、表の型はどれも一覧で使う」 / テスト: `test/openapi.test.ts` の「失敗の一覧の操作とステータスコードの組が、仕様のその操作の 4xx と 5xx の応答と一致する」 / 人が見る |
-| 問題の型の表と例は 1 対 1 にし、例は表の題と拡張メンバーに合わせる | `problems.md` の問題の型 | テスト: `test/problems.test.ts` の「問題の型の表の行はどれも決めた形で書かれ、例のファイルと 1 対 1 で、自前の型は /problems/ と kebab-case の相対 URI で重ならず、about:blank の題はステータスコードの名前」 / テスト: `test/problems.test.ts` の「例の type・title・status は表の行と同じで、detail は空でない文字列で、例は行の拡張メンバーをすべて持ち、ほかには RFC 9457 の type・title・status・detail だけを持ち、null が無い」 / テスト: `test/openapi.test.ts` の「仕様の名前付きの例が、同じ名前の例のファイルと同じ値で、操作の外の失敗を除くファイルがどれも仕様にある」 |
+| 失敗ごとのステータスコードと問題の型は、失敗の一覧と問題の型の表に従う | `problems.md` の失敗の一覧・問題の型 | テスト: `test/failures.test.ts` の「失敗の一覧の行のうち inject で起こせる行ごとに、一覧の問題の型とステータスコードの問題の詳細を返す」 / テスト: `test/failures.test.ts` の「HTTP のパーサの段の失敗は、実際の HTTP で、一覧の問題の型とステータスコードの問題の詳細を Date 付きで返し、接続を閉じる」 / テスト: `test/failures.test.ts` の「ヘッダを決まった時間のうちに送り終えない要求は、パーサの段と同じく、一覧の問題の詳細を Date 付きでソケットに書き、接続を閉じる」 / テスト: `test/problems.test.ts` の「失敗の一覧の行とユースケースの別の流れの行はどれも決めた形で書かれ、別の流れは use-cases.md に 1 回ずつで、どれも失敗の一覧にちょうど 1 回あり、一覧の型とステータスコードの組は問題の型の表にあり、表の型はどれも一覧で使う」 / テスト: `test/openapi.test.ts` の「失敗の一覧の操作とステータスコードの組が、仕様のその操作の 4xx と 5xx の応答と一致する」 / 人が見る |
+| 問題の型の表と例は 1 対 1 にし、例は表の題と拡張メンバーに合わせる | `problems.md` の問題の型 | テスト: `test/problems.test.ts` の「問題の型の表の行はどれも決めた形で書かれ、例のファイルと 1 対 1 で、自前の型は /problems/ と kebab-case の相対 URI で重ならず、about:blank の題はステータスコードの名前」 / テスト: `test/problems.test.ts` の「例の type・title・status は表の行と同じで、detail は空でない文字列で、例は行の拡張メンバーをすべて持ち、ほかには RFC 9457 の type・title・status・detail だけを持ち、null が無い」 / テスト: `test/openapi.test.ts` の「仕様の名前付きの例が、同じ名前の例のファイルと同じ値で、操作の外の行だけが使う例を除くファイルがどれも仕様にある」 |
 
 - 誤りの応答の 2 つの規則は、ステータスコードのキー (`404`) と範囲のキー (`4XX`・`5XX`) の応答に当たり、`components/responses` に置いて `$ref` で指した応答にも当たる。`default` の応答は成功の応答も兼ねうるので当てない。`default` を使うときは人が見る。小文字の範囲のキー (`4xx`) は OpenAPI 3.1.2 で認められず、2 つの規則にも当たらないので、`rule/response-range-key-uppercase` で落とす
 - 2 つの規則が見るのは、本文があることとメディアタイプのキーまでで、本文のスキーマが問題の詳細の形か (`Problem.yaml` を `allOf` に持つか。`oneOf` のスキーマなら、どの枝の型も持つか) は見ない。スキーマの形は人が見る
-- 失敗の一覧の行のテストのうち、`test/problems.test.ts` は `problems.md` の表どうしとユースケースの別の流れを比べ、`test/openapi.test.ts` は操作ごとのステータスコードの組を仕様の応答のキーと比べる。応答の本文がどの問題の型のスキーマかは人が見る
+- 失敗の一覧の行のテストのうち、`test/problems.test.ts` は `problems.md` の表どうしとユースケースの別の流れを比べ、`test/openapi.test.ts` は操作ごとのステータスコードの組を仕様の応答のキーと比べ、`test/failures.test.ts` はアプリの応答が一覧の型とステータスコードに従うことを確かめる。仕様の応答の本文がどの問題の型のスキーマかは人が見る

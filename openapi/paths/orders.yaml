@@ -54,8 +54,17 @@ post:
               $ref: ../components/examples/insufficient-inventory.yaml
     '406':
       $ref: ../components/responses/NotAcceptable.yaml
+    '413':
+      description: 本文が、サーバーの受け付ける大きさを超える。
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/ContentTooLargeProblem.yaml
+          examples:
+            content-too-large:
+              $ref: ../components/examples/content-too-large.yaml
     '415':
-      description: 本文のメディアタイプが `application/json` でない。
+      description: 本文のメディアタイプが `application/json` でないか、`Content-Type` が無い。
       headers:
         Accept:
           description: 受け付ける本文のメディアタイプ。

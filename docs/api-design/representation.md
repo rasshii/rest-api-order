@@ -49,9 +49,9 @@
 
 1 周目の 2 つの操作に当てた決まり。JSON でない本文 (画像など)、JSON の差分を表すメディアタイプ (JSON Merge Patch など)、メディアタイプで API の版を表すかは、後の周回で比べて決める。
 
-- リクエストの本文は、`Content-Type: application/json` で送る。メディアタイプ (パラメータを除いた type と subtype を、大文字小文字を区別せずに比べる) が `application/json` でなければ 415 を返し、応答の `Accept` ヘッダに `application/json` を書く。本文を受け取る操作 (注文する) への `Content-Type` の無いリクエストも、本文の有無に関わらず、メディアタイプが `application/json` でないものとして 415 を返す
+- 本文を受け取る操作 (注文する) のリクエストの本文は、`Content-Type: application/json` で送る。メディアタイプ (パラメータを除いた type と subtype を、大文字小文字を区別せずに比べる) が `application/json` でなければ 415 を返し、応答の `Accept` ヘッダに `application/json` を書く。本文を受け取る操作 (注文する) への `Content-Type` の無いリクエストも、本文の有無に関わらず、メディアタイプが `application/json` でないものとして 415 を返す
 - 成功の応答の本文は、`application/json` で返す。`charset` のパラメータは付けない
-- リクエストの `Accept` が `application/json` を受け入れないなら、406 を返す。`application/json` に当たるメディア範囲のうち最も具体的なもの (`application/json`・`application/*`・`*/*` の順) の `q` が 0 か、当たる範囲が無ければ、受け入れないとみなす。メディア範囲の type と subtype は大文字小文字を区別せずに比べ、`q` のほかのパラメータは見ない。`Accept` が無ければ、`application/json` で返す
+- リクエストの `Accept` が `application/json` を受け入れないなら、406 を返す。`application/json` に当たるメディア範囲のうち最も具体的なもの (`application/json`・`application/*`・`*/*` の順) の `q` が 0 か、当たる範囲が無ければ、受け入れないとみなす。メディア範囲の type と subtype は大文字小文字を区別せずに比べ、`q` のほかのパラメータは見ない。`Accept` が無ければ、`application/json` で返す。最も具体的な範囲が 2 つ以上あれば (パラメータだけが違う範囲など)、最も大きい `q` を取る。`type/subtype` の形で読めない要素は範囲に数えない (読める範囲が 1 つも無い `Accept` と、値が空の `Accept` は、当たる範囲が無いので 406)。`q` は、`0`・`0.0`・`0.00`・`0.000` のときだけ 0 とし、ほかの値 (`1.5` のような形の誤りを含む) は 0 でないものとして扱う
 - 誤りの応答は、`Accept` に関わらず `application/problem+json` で返す (`problems.md`)
 
 ## 選ばなかった案

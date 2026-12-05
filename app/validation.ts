@@ -4,6 +4,7 @@
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import formats from 'ajv-formats';
 import type { FastifyRequest } from 'fastify';
+import { aboutBlank, ProblemError } from './handlers/problems.ts';
 
 /**
  * 仕様のスキーマ (JSON Schema 2020-12) を確かめる検証器を作る。アプリのリクエストの検証と、テストの応答の検証 (test/support/app.ts) の両方が使うので、設定を変えると両方が変わる。
@@ -17,20 +18,9 @@ export function createValidator(): Ajv2020 {
   return validator;
 }
 
-/** 415 で返す誤り。Fastify は statusCode を応答のステータスコードに、headers を応答のヘッダに使う。 */
-class UnsupportedMediaTypeError extends Error {
-  readonly statusCode = 415;
-  readonly headers: Record<string, string>;
-
-  constructor(accepted: string[]) {
-    super('Unsupported Media Type');
-    this.name = 'UnsupportedMediaTypeError';
-    this.headers = { accept: accepted.join(', ') };
-  }
-}
-
 /**
  * preParsing の hook。本文のスキーマを持つルートで、リクエストのメディアタイプがスキーマの content に無ければ 415 で断る。
+ * 応答の Accept には、受け付けるメディアタイプ (content のキー) を並べる。
  * Fastify は本文のスキーマを Content-Type の type と subtype (小文字にしたもの) で content から選び、当たらなければ本文を検証しない。
  * そのため、text/plain の本文や、Content-Type も本文も無い POST は、ここで止めないと検証を通らずにハンドラへ届く。
  * 比べるのは Fastify が選ぶのと同じ request.mediaType なので、大文字小文字とパラメータの違いでは断らない。本文を読む前に断る。
@@ -43,5 +33,5 @@ export async function rejectUnsupportedMediaType(request: FastifyRequest): Promi
   if (typeof content !== 'object' || content === null) return;
   const mediaType = request.mediaType;
   if (mediaType !== undefined && Object.hasOwn(content, mediaType)) return;
-  throw new UnsupportedMediaTypeError(Object.keys(content));
+  throw new ProblemError(aboutBlank(415), { accept: Object.keys(content).join(', ') });
 }

@@ -1,4 +1,4 @@
-description: 本文のメディアタイプが `application/json` でない。
+description: 本文のメディアタイプが `application/json` でないか、`Content-Type` が無い。
 allOf:
   - $ref: ./Problem.yaml
   - type: object

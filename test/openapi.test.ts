@@ -99,8 +99,9 @@ const failureHeader = '| 操作 | 失敗 | ユースケース | 問題の型 | �
 const failurePattern = /^\| ([^|]+) \| [^|]+ \| [^|]+ \| `([^`]+)` \| (\d{3}) \|$/;
 
 /**
- * どの操作にも書けない失敗 (エンドポイントの一覧に無いパスの 404 と、受け付けないメソッドの 405) の例のファイル。
- * 誤りの応答の決まり (problems.md) の失敗の一覧で操作が「操作の外」の行の型とステータスコードを、問題の型の表の例の列で引く。
+ * どの操作にも書けない失敗の例のファイル。誤りの応答の決まり (problems.md) の失敗の一覧の行の型とステータスコードを、
+ * 問題の型の表の例の列で引き、操作が「操作の外」の行だけが使う例を返す。操作の行も同じ例を使うなら、その操作の応答に書けるので除かない
+ * (まだ実装しない操作の 501 は、サーバーが知らないメソッドの 501 と同じ例を使う)。
  */
 function outsideOperationExamples(problems: string[]): string[] {
   const text = read('docs/api-design/problems.md');
@@ -112,12 +113,15 @@ function outsideOperationExamples(problems: string[]): string[] {
     (m) => ({ type: m[1], status: m[2], example: m[3] }),
     problems,
   );
-  return failures
-    .filter((failure) => failure.operation === '操作の外')
-    .flatMap((failure) => types.filter((type) => type.type === failure.type && type.status === failure.status).map((type) => type.example));
+  const examplesOf = (operation: (name: string) => boolean) =>
+    failures
+      .filter((failure) => operation(failure.operation))
+      .flatMap((failure) => types.filter((type) => type.type === failure.type && type.status === failure.status).map((type) => type.example));
+  const inOperations = examplesOf((name) => name !== '操作の外');
+  return examplesOf((name) => name === '操作の外').filter((example) => !inOperations.includes(example));
 }
 
-it('仕様の名前付きの例が、同じ名前の例のファイルと同じ値で、操作の外の失敗を除くファイルがどれも仕様にある', () => {
+it('仕様の名前付きの例が、同じ名前の例のファイルと同じ値で、操作の外の行だけが使う例を除くファイルがどれも仕様にある', () => {
   const problems: string[] = [];
   const outside = outsideOperationExamples(problems);
   // 2 つのディレクトリに同じ名前のファイルがあると、Map では後のほうだけが残り、前のほうを照らさない。

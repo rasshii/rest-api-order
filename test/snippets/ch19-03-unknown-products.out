@@ -1,0 +1,8 @@
+HTTP/1.1 400 Bad Request
+content-type: application/problem+json
+content-length: 223
+Date: Sat, 31 Oct 2026 09:00:00 GMT
+Connection: keep-alive
+Keep-Alive: timeout=72
+
+{"type":"/problems/unknown-product","title":"Unknown product","status":400,"detail":"2 products in the order are not registered.","productIds":["01a0f4c2-d1a0-7c33-b874-5ebf20314c57","01a0f4c2-d1a0-7c33-b874-5ebf20314c56"]}
