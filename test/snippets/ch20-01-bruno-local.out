@@ -1,0 +1,83 @@
+
+> rest-api-order@0.0.0 bruno:local
+> cd bruno && bru run --env local
+
+place-order/accepted (201 Created) - 3 ms
+Assertions
+   ✓ res.status: eq 201
+   ✓ res.headers.location: eq /orders/{{orderId}}
+   ✓ res.body.status: eq PENDING
+   ✓ res.body.lines: length 2
+   ✓ res.body.lines[0].unitPrice: eq 1080
+   ✓ res.body.lines[1].unitPrice: eq 1650
+   ✓ res.body.total: eq 3810
+   ✓ res.body.taxAmount: eq 310
+place-order/quantity-zero (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/invalid-request
+place-order/no-lines (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/invalid-request
+place-order/no-contact-email (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/invalid-request
+place-order/invalid-contact-email (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/invalid-request
+place-order/insufficient-inventory (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/insufficient-inventory
+   ✓ res.body.productIds: length 1
+   ✓ res.body.productIds[0]: eq 01a0f4c2-c7e8-7b22-a963-4dae1f203b45
+place-order/partial-inventory (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/insufficient-inventory
+   ✓ res.body.productIds: length 1
+   ✓ res.body.productIds[0]: eq 01a0f4c2-c7e8-7b22-a963-4dae1f203b45
+place-order/unknown-product (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/unknown-product
+   ✓ res.body.productIds: length 1
+   ✓ res.body.productIds[0]: eq 01a0f4c2-d1a0-7c33-b874-5ebf20314c56
+place-order/duplicate-product (400 Bad Request) - 3 ms
+Assertions
+   ✓ res.status: eq 400
+   ✓ res.body.type: eq /problems/invalid-request
+   ✓ res.body.errors: length 1
+   ✓ res.body.errors[0].pointer: eq /lines/1/productId
+get-order/accepted-order (200 OK) - 3 ms
+Assertions
+   ✓ res.status: eq 200
+   ✓ res.body.orderId: eq {{orderId}}
+   ✓ res.body.status: eq PENDING
+   ✓ res.body.placedAt: matches ^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$
+   ✓ res.body.lines: length 2
+   ✓ res.body.total: eq 3810
+   ✓ res.body.taxAmount: eq 310
+   ✓ res.body.contactEmail: eq taro.test@example.com
+get-order/unknown-order (404 Not Found) - 3 ms
+Assertions
+   ✓ res.status: eq 404
+   ✓ res.body.type: eq /problems/order-not-found
+
+📊 Execution Summary
+┌───────────────┬────────────────┐
+│ Metric        │     Result     │
+├───────────────┼────────────────┤
+│ Status        │     ✓ PASS     │
+├───────────────┼────────────────┤
+│ Requests      │ 11 (11 Passed) │
+├───────────────┼────────────────┤
+│ Tests         │      0/0       │
+├───────────────┼────────────────┤
+│ Assertions    │     42/42      │
+├───────────────┼────────────────┤
+│ Duration (ms) │       80       │
+└───────────────┴────────────────┘

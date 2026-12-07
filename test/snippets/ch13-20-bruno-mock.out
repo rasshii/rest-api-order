@@ -1,6 +1,6 @@
 
 > rest-api-order@0.0.0 bruno:mock
-> cd bruno && bru run --env mock
+> cd bruno && bru run --env mock --exclude-tags=server
 
 place-order/accepted (201 Created) - 3 ms
 Assertions

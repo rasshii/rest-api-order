@@ -1,0 +1,35 @@
+info:
+  name: 登録されていない商品を頼むと、注文は受け付けられない
+  type: http
+  seq: 8
+  tags:
+    - server
+
+http:
+  method: POST
+  url: "{{baseUrl}}/orders"
+  body:
+    type: json
+    data: |-
+      {
+        "contactEmail": "taro.test@example.com",
+        "lines": [
+          { "productId": "01a0f4c2-c400-7a11-8b52-3c9d0e1f2a34", "quantity": 1 },
+          { "productId": "01a0f4c2-d1a0-7c33-b874-5ebf20314c56", "quantity": 1 }
+        ]
+      }
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.type
+      operator: eq
+      value: /problems/unknown-product
+    - expression: res.body.productIds
+      operator: length
+      value: "1"
+    - expression: res.body.productIds[0]
+      operator: eq
+      value: 01a0f4c2-d1a0-7c33-b874-5ebf20314c56

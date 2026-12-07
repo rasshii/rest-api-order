@@ -1,0 +1,19 @@
+info:
+  name: 無い注文 ID では、注文が見つからない
+  type: http
+  seq: 2
+  tags:
+    - server
+
+http:
+  method: GET
+  url: "{{baseUrl}}/orders/01a194b4-978e-7c3a-9f21-6d4b8e2a1c05"
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "404"
+    - expression: res.body.type
+      operator: eq
+      value: /problems/order-not-found

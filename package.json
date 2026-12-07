@@ -23,7 +23,10 @@
     "docs:swagger": "npm run bundle && node tools/swagger-ui/server.ts",
     "mock": "npm run bundle && prism mock dist/openapi.yaml --port 3904",
     "mock:dynamic": "npm run bundle && prism mock dist/openapi.yaml --port 3905 --dynamic",
-    "bruno:mock": "cd bruno && bru run --env mock"
+    "bruno:mock": "cd bruno && bru run --env mock --exclude-tags=server",
+    "bruno:local": "cd bruno && bru run --env local",
+    "test:spec": "npm run bundle && node tools/test-spec.ts",
+    "test:snippets:uv": "vitest run --config vitest.uv.config.ts"
   },
   "dependencies": {
     "ajv": "8.20.0",

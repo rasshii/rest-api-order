@@ -1,7 +1,12 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 
 export default defineConfig({
   test: {
+    /*
+     * uv (Schemathesis) の要る記事の例のテストは、npm run test:snippets:uv (vitest.uv.config.ts) でだけ回す。
+     * exclude を書くと、Vitest は既定の除外に足すのでなく置き換えるので、既定の除外 (node_modules など) に足す。
+     */
+    exclude: [...configDefaults.exclude, 'test/snippets-uv.test.ts'],
     /*
      * 期待値のファイル (.out) が無いときに書き出さず、失敗にする。書き出すのは -u を付けたときだけにする。
      * 指定しないと、CI でない手元の実行では、無いファイルを黙って書き出して通る。

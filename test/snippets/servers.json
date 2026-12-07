@@ -13,6 +13,8 @@
   },
   "commands": {
     "ch13-20-bruno-mock": ["ch13-mock"],
-    "ch13-21-bruno-dynamic": ["ch13-mock-dynamic"]
-  }
+    "ch13-21-bruno-dynamic": ["ch13-mock-dynamic"],
+    "ch20-01-bruno-local": ["ch14-app"]
+  },
+  "uv": ["ch20-02-test-spec"]
 }

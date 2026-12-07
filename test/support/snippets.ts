@@ -26,7 +26,15 @@ export interface ServersFile {
   servers: Record<string, ServerSpec>;
   /** command の名前ごとに、その command が使うサーバーの名前。 */
   commands: Record<string, string[]>;
+  /**
+   * uv (Schemathesis) の要る command の名前。既定のテスト (npm run verify) はこの例を飛ばし、
+   * uv の例のテスト (npm run test:snippets:uv) だけが回す。この例はサーバーを使わない (npm run test:spec が自分でアプリを起動する)。
+   */
+  uv: string[];
 }
+
+/** npm run test:spec (tools/test-spec.ts) がアプリを起動するポート。servers.json のどのサーバーのポートとも重ねない。 */
+export const specAppPort = 3907;
 
 export interface Snippet {
   name: string;
@@ -65,27 +73,89 @@ export function countWithFind(dir: string): number {
 /** servers.json を読む。無ければ例外にする (別のディレクトリを読んで 0 件で通るのを防ぐため)。 */
 export function readServersFile(dir: string): ServersFile {
   const raw = JSON.parse(readFileSync(join(dir, 'servers.json'), 'utf8')) as Partial<ServersFile>;
-  return { servers: raw.servers ?? {}, commands: raw.commands ?? {} };
+  return { servers: raw.servers ?? {}, commands: raw.commands ?? {}, uv: raw.uv ?? [] };
 }
 
-/** servers.json と snippets のファイルの食い違いを、見つかった順に文で返す。 */
-export function findServersFileProblems(dir: string, file: ServersFile): string[] {
+/**
+ * 例を、既定のテストが回すもの (regular) と、uv の例のテストだけが回すもの (uv) に分ける。並びは listSnippets のまま。
+ * 既定のテストは uv の例を飛ばした例として登録し、uv の例のテストは uv の例だけを登録する。
+ */
+export function partitionSnippets(snippets: Snippet[], uvNames: readonly string[]): { regular: Snippet[]; uv: Snippet[] } {
+  const uv = new Set(uvNames);
+  return { regular: snippets.filter((s) => !uv.has(s.name)), uv: snippets.filter((s) => uv.has(s.name)) };
+}
+
+/*
+ * servers.json と snippets のファイルの食い違いを、確かめごとに分けて返す。既定のテストは確かめごとに it を分け、
+ * どの確かめで落ちたかを it の名前で読めるようにする。
+ */
+
+/** .server のファイルがあるのに、servers.json の servers に無い名前。 */
+export function serverFilesWithoutEntry(dir: string, file: ServersFile): string[] {
+  return readdirSync(dir)
+    .filter((f) => f.endsWith('.server'))
+    .map((f) => f.replace(/\.server$/, ''))
+    .filter((name) => !(name in file.servers));
+}
+
+/** servers.json の servers にあるのに、.server のファイルが無い名前。 */
+export function serverEntriesWithoutFile(dir: string, file: ServersFile): string[] {
   const names = readdirSync(dir);
-  const serverFiles = names.filter((f) => f.endsWith('.server')).map((f) => f.replace(/\.server$/, ''));
-  const problems: string[] = [];
-  for (const name of serverFiles) {
-    if (!(name in file.servers)) problems.push(`${name}.server が servers.json の servers に無い`);
-  }
-  for (const name of Object.keys(file.servers)) {
-    if (!serverFiles.includes(name)) problems.push(`servers.json の ${name} に ${name}.server が無い`);
-  }
-  for (const name of Object.keys(file.commands)) {
-    if (!names.includes(`${name}.cmd`)) problems.push(`servers.json の commands の ${name} に ${name}.cmd が無い`);
-  }
+  return Object.keys(file.servers).filter((name) => !names.includes(`${name}.server`));
+}
+
+/** servers.json の commands にあるのに、.cmd のファイルが無い名前。 */
+export function commandsWithoutCmd(dir: string, file: ServersFile): string[] {
+  const names = readdirSync(dir);
+  return Object.keys(file.commands).filter((name) => !names.includes(`${name}.cmd`));
+}
+
+/** servers.json の servers で、2 つ以上のサーバーが使うポート。 */
+export function repeatedPorts(file: ServersFile): number[] {
   const ports = Object.values(file.servers).map((s) => s.port);
-  const repeated = ports.filter((p, i) => ports.indexOf(p) !== i);
-  if (repeated.length > 0) problems.push(`servers.json のポートが重なる: ${[...new Set(repeated)].join(', ')}`);
-  return problems;
+  return [...new Set(ports.filter((p, i) => ports.indexOf(p) !== i))];
+}
+
+/** servers.json と snippets のファイルの食い違いを、上の確かめの順に文で返す。 */
+export function findServersFileProblems(dir: string, file: ServersFile): string[] {
+  const repeated = repeatedPorts(file);
+  return [
+    ...serverFilesWithoutEntry(dir, file).map((name) => `${name}.server が servers.json の servers に無い`),
+    ...serverEntriesWithoutFile(dir, file).map((name) => `servers.json の ${name} に ${name}.server が無い`),
+    ...commandsWithoutCmd(dir, file).map((name) => `servers.json の commands の ${name} に ${name}.cmd が無い`),
+    ...(repeated.length > 0 ? [`servers.json のポートが重なる: ${repeated.join(', ')}`] : []),
+  ];
+}
+
+/** servers.json の uv にあるのに、.cmd のファイルが無い名前。 */
+export function uvNamesWithoutCmd(dir: string, file: ServersFile): string[] {
+  const names = readdirSync(dir);
+  return file.uv.filter((name) => !names.includes(`${name}.cmd`));
+}
+
+/** servers.json の uv と commands の両方にある名前 (uv の例はサーバーを使わないので、commands に書かない)。 */
+export function uvNamesInCommands(file: ServersFile): string[] {
+  return file.uv.filter((name) => name in file.commands);
+}
+
+/** servers.json の uv に 2 度以上書いた名前。 */
+export function repeatedUvNames(file: ServersFile): string[] {
+  return [...new Set(file.uv.filter((name, i) => file.uv.indexOf(name) !== i))];
+}
+
+/** コマンドが uv を使うか。npm run test:spec を呼ぶ行か、uv で始まる行があれば使う。 */
+export function commandUsesUv(content: string): boolean {
+  return content.split('\n').some((line) => /^\s*(?:npm run test:spec(?:\s|$)|uv\s)/.test(line));
+}
+
+/**
+ * uv を使う .cmd なのに、servers.json の uv に無い名前。書き忘れると、既定のテストがその例を回し、
+ * uv のある手元では st を回して黙って通り、uv の無い機 (CI の verify の job) では落ちる。
+ */
+export function uvCommandsOutsideList(dir: string, file: ServersFile): string[] {
+  return listSnippets(dir)
+    .filter((s) => s.kind === 'command' && !file.uv.includes(s.name) && commandUsesUv(readFileSync(s.file, 'utf8')))
+    .map((s) => s.name);
 }
 
 /**
@@ -185,6 +255,8 @@ export interface RunningServer {
 /**
  * .server のコマンドを、新しいプロセスグループで起動して、起動の条件を待つ。
  * プロセスグループにするのは、npm run が起こす孫のプロセスまで、止めるときにまとめて止めるため。
+ * signal を渡すと、起動の条件を待つ間に止められる。止めたときは、プロセスグループを止めてポートが空くのを待ってから例外にする
+ * (npm run test:spec が、起動を待つ間の Ctrl-C でアプリを残さないため)。
  */
 export async function startServer(
   name: string,
@@ -192,7 +264,9 @@ export async function startServer(
   command: string,
   cwd: string,
   timeoutMs = 30_000,
+  signal?: AbortSignal,
 ): Promise<RunningServer> {
+  signal?.throwIfAborted();
   await assertPortFree(spec.port);
   const child = spawn('bash', ['-c', command], { cwd, detached: true, stdio: ['ignore', 'pipe', 'pipe'] });
   const server: RunningServer = { name, spec, child, output: '', exited: false };
@@ -202,6 +276,10 @@ export async function startServer(
 
   const deadline = Date.now() + timeoutMs;
   while (!(await isReady(server))) {
+    if (signal?.aborted) {
+      await stopServer(server);
+      throw new Error(`サーバー ${name} の起動を、待つ途中で止めた`);
+    }
     if (server.exited) {
       // bash が終わっても、npm run が起こした孫のプロセスが残っていることがある。
       if (child.pid !== undefined) signalGroup(child.pid, 'SIGKILL');
@@ -212,6 +290,11 @@ export async function startServer(
       throw new Error(`サーバー ${name} の起動を ${timeoutMs}ms 待ったが、条件が成り立たない:\n${server.output}`);
     }
     await sleep(100);
+  }
+  // 起動の条件が成り立ったのと同じ間に止められたときも、返さずに止める (返した server は、止めた呼び出し側がもう扱わない)。
+  if (signal?.aborted) {
+    await stopServer(server);
+    throw new Error(`サーバー ${name} の起動を、待つ途中で止めた`);
   }
   /*
    * 起動の条件が成り立った直後に、起動のコマンドが終わっていることがある (空きを確かめてから待ち受けるまでの間に別の実行が

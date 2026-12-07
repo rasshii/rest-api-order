@@ -1,0 +1,73 @@
+
+> rest-api-order@0.0.0 test:spec
+> npm run bundle && node tools/test-spec.ts
+
+
+> rest-api-order@0.0.0 bundle
+> redocly bundle openapi/openapi.yaml --output dist/openapi.yaml
+
+bundling openapi/openapi.yaml...
+📦 Created a bundle for openapi/openapi.yaml at dist/openapi.yaml 12ms.
+Schemathesis v4.35.0
+━━━━━━━━━━━━━━━━━━━━
+
+ ✅  Loaded specification from dist/openapi.yaml (in 1.20s)
+
+     Base URL:         http://127.0.0.1:3907
+     Specification:    Open API 3.1.2
+     Operations:       2 selected / 2 total
+     Configuration:    /path/to/rest-api-order/schemathesis.toml
+
+ ✅  API capabilities:
+
+     Supports NULL byte in headers:                            ✘
+     Accepts backslash and control characters in URL paths:    ✓
+
+ ✅  Examples (in 0.50s)
+
+     ✅ 2 passed
+
+ ✅  Coverage (in 0.50s)
+
+     ✅ 2 passed
+
+ ✅  Fuzzing (in 0.50s)
+
+     ✅ 2 passed
+
+ ✅  Stateful (in 0.50s)
+
+     Scenarios:    105
+     API Links:    0 covered / 1 selected / 1 total (1 inferred)
+
+     ✅ 105 passed
+
+=================================== WARNINGS ===================================
+
+Schema validation mismatch: 1 operation mostly rejected generated data due to validation errors, indicating schema constraints don't match API validation
+
+  - POST /orders
+
+💡 Check your schema constraints - API validation may be stricter than documented
+
+=================================== SUMMARY ====================================
+
+API Operations:
+  Selected: 2/2
+  Tested: 2
+
+Test Phases:
+  ✅ Examples
+  ✅ Coverage
+  ✅ Fuzzing
+  ✅ Stateful
+
+Warnings:
+  ⚠️ Schema validation mismatch: 1 operation mostly rejected generated data
+
+Test cases:
+  542 generated, 542 passed
+
+Seed: 1
+
+============================== 1 warning in 2.00s ==============================

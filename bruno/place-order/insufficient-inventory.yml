@@ -1,0 +1,34 @@
+info:
+  name: 在庫より多い数量を頼むと、注文は受け付けられない
+  type: http
+  seq: 6
+  tags:
+    - server
+
+http:
+  method: POST
+  url: "{{baseUrl}}/orders"
+  body:
+    type: json
+    data: |-
+      {
+        "contactEmail": "taro.test@example.com",
+        "lines": [
+          { "productId": "01a0f4c2-c7e8-7b22-a963-4dae1f203b45", "quantity": 4 }
+        ]
+      }
+
+runtime:
+  assertions:
+    - expression: res.status
+      operator: eq
+      value: "400"
+    - expression: res.body.type
+      operator: eq
+      value: /problems/insufficient-inventory
+    - expression: res.body.productIds
+      operator: length
+      value: "1"
+    - expression: res.body.productIds[0]
+      operator: eq
+      value: 01a0f4c2-c7e8-7b22-a963-4dae1f203b45

@@ -5,8 +5,9 @@ info:
 
 docs:
   content: |
-    docs/requirements/stories.md の受け入れ条件のうち、モックで確かめられるものを、1 つずつリクエストにしたもの。
-    モックで確かめられない受け入れ条件と、その理由は docs/getting-started.md の表にある。
+    docs/requirements/stories.md の受け入れ条件を、1 つずつリクエストにしたもの。
+    モックで確かめられない受け入れ条件のリクエストには tag server を付け、モックへは回さない (npm run bruno:mock が除く)。
+    どれをモックで確かめられないかと、その理由は docs/getting-started.md の表にある。
   type: text/markdown
 
 # どのリクエストにも、仕様 (info.description) が勧める Accept を付ける。

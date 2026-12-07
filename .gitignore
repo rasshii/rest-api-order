@@ -2,3 +2,8 @@ node_modules/
 dist/
 # npm run generate が仕様から作る型。仕様から作り直すので置かない (置くと、仕様を直したときに古い型のまま通る)
 app/generated/
+# Schemathesis (npm run test:spec) が作業ディレクトリに作るもの。設定で cache を切っても .hypothesis/ は作られる
+.hypothesis/
+.schemathesis/
+# uv が tools/schemathesis/ の依存を入れる置き場
+tools/schemathesis/.venv/

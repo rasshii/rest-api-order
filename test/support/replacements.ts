@@ -40,6 +40,45 @@ const rules: { pattern: RegExp; replacement: Replacement }[] = [
       return `│ Duration (ms) │${' '.repeat(left)}${value}${' '.repeat(width - value.length - left)}│`;
     },
   },
+  /*
+   * Schemathesis (npm run test:spec の st run) の所要時間。仕様を読んだ行と、phase ごとの行 (「 ✅  Examples (in 0.06s)」)。
+   * 行の頭の印 (✅・❌ など) と phase の名前は比べる。
+   */
+  { pattern: /^ (\S+) {2}Loaded specification from (\S+) \(in \d+\.\d+s\)$/gm, replacement: ' $1  Loaded specification from $2 (in 1.20s)' },
+  { pattern: /^ (\S+) {2}(Examples|Coverage|Fuzzing|Stateful) \(in \d+\.\d+s\)$/gm, replacement: ' $1  $2 (in 0.50s)' },
+  /*
+   * st の最後の区切りの行 (「===== 1 warning in 2.09s =====」)。文は 80 字の中で中央に寄せて出るので、所要時間の桁で
+   * 前後の = の数が変わる。行の幅は変えずに、所要時間だけを 1 つに決めて中央に置き直す。
+   */
+  {
+    pattern: /^=+ ([^=]+?) in \d+\.\d+s =+$/gm,
+    replacement: (line: string, summary: string) => {
+      const text = ` ${summary} in 2.00s `;
+      const left = Math.floor((line.length - text.length) / 2);
+      return `${'='.repeat(left)}${text}${'='.repeat(line.length - text.length - left)}`;
+    },
+  },
+  /*
+   * st が読んだ設定のファイル (schemathesis.toml) の絶対パス。サンプルリポジトリの置き場で変わり、端末の幅 (COLUMNS) で
+   * 折り返して、続きの行は 23 字下げで出る。続きの行まで含めて、決まった 1 行にする。schemathesis.toml でなければ置き換えない。
+   */
+  {
+    pattern: /^ {5}Configuration: {4}\S+(?:\n {23}\S+)*$/gm,
+    replacement: (lines: string) => {
+      const path = lines.replace(/^ {5}Configuration: {4}/, '').replace(/\n {23}/g, '');
+      return path.endsWith('/schemathesis.toml') ? '     Configuration:    /path/to/rest-api-order/schemathesis.toml' : lines;
+    },
+  },
+  // st の失敗の報告の、失敗ごとの ID (run のたびに変わる)。
+  { pattern: /^(\d+\. Test Case ID: )[A-Za-z0-9]+$/gm, replacement: '$1abc123' },
+  /*
+   * st の失敗の報告に出る応答の本文の行 (4 字下げで逆引用符に囲まれる)。注文の表現なら、上の規則と同じく、
+   * 行の頭の注文 ID と注文日時だけを例の値にする。
+   */
+  {
+    pattern: /^ {4}`\{"orderId":"[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}","status":"PENDING","placedAt":"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z",/gm,
+    replacement: '    `{"orderId":"01a194b4-978e-7c3a-9f21-6d4b8e2a1c05","status":"PENDING","placedAt":"2026-11-01T01:23:45.678Z",',
+  },
 ];
 
 /**

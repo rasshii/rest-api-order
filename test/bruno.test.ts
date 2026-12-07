@@ -1,9 +1,9 @@
 /*
  * Bruno のコレクション (bruno/) が、受け入れ条件の文書 (docs/requirements/stories.md) と、
  * 始めるための手順 (docs/getting-started.md) の「受け入れ条件とモック」の表にそろっていることを確かめる。
- * 受け入れ条件は、モックで確かめるもの (Bruno のリクエストがある) と、モックで確かめられないもの (表に理由がある) に分ける。
- * どちらにも入らない受け入れ条件があると、確かめたつもりで抜けるため。
- * 例を返すモックへ実際にリクエストを送って assert が通ることは、記事の例 (snippets の bru run) が確かめる。
+ * どの受け入れ条件にもリクエストが 1 つあり、モックで確かめられないもの (表に理由がある) には tag server を付けて、モックへは回さない。
+ * 表に無い受け入れ条件やリクエストがあると、確かめたつもりで抜けるため。
+ * 例を返すモックへ送って assert が通ることと、実装したアプリへ送って assert が通ることは、記事の例 (snippets の bru run) が確かめる。
  * 値を作るモックへ送ると落ちることは、記事の例は終了コードだけを見るので、落ちた理由をこのファイルの最後の it が確かめる。
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -47,6 +47,7 @@ interface Request {
   path: string;
   folder: string;
   name: string;
+  tags: string[];
   assertions: { expression: string; operator: string; value: string }[];
 }
 
@@ -66,7 +67,8 @@ function requests(): Request[] {
       }
       const runtime = isRecord(request.runtime) ? request.runtime : {};
       const assertions = Array.isArray(runtime.assertions) ? runtime.assertions : [];
-      result.push({ path, folder: folderName, name: String(request.info.name), assertions });
+      const tags = Array.isArray(request.info.tags) ? request.info.tags.map(String) : [];
+      result.push({ path, folder: folderName, name: String(request.info.name), tags, assertions });
     }
   }
   return result;
@@ -80,11 +82,10 @@ it('表の行が、受け入れ条件と同じものを同じ順に持ち、ど�
   for (const row of rows) expect(row[2], row[0]).toMatch(/\S/);
 });
 
-it('表が指すリクエストは、その受け入れ条件の名前を持ち、そのストーリーのフォルダにある', () => {
+it('どの受け入れ条件にも、表がリクエストを指し、そのリクエストはその受け入れ条件の名前を持ち、そのストーリーのフォルダにある', () => {
   const byPath = new Map(requests().map((r) => [r.path, r]));
   const storyOf = new Map(criteria().map((c) => [c.name, c.story]));
   for (const [name, cell] of rows) {
-    if (cell === '—') continue;
     const path = cell.replace(/^`|`$/g, '');
     const request = byPath.get(path);
     expect(request, `${name} の ${path}`).toBeDefined();
@@ -96,8 +97,32 @@ it('表が指すリクエストは、その受け入れ条件の名前を持ち�
 it('コレクションのリクエストは、どれも表から指されている', () => {
   const found = requests().map((r) => r.path);
   expect(found.length).toBeGreaterThan(0);
-  const pointed = rows.filter((row) => row[1] !== '—').map((row) => row[1].replace(/^`|`$/g, ''));
+  const pointed = rows.map((row) => row[1].replace(/^`|`$/g, ''));
   expect(found.sort()).toEqual(pointed.sort());
+});
+
+it('tag server は、表がモックへ回さないとしたリクエストにだけ付く', () => {
+  // tag を付け忘れると、モックで確かめられないリクエストを bruno:mock が回して落ちる。付けすぎると、モックで確かめられるものを回さなくなる。
+  const byPath = new Map(requests().map((r) => [r.path, r]));
+  for (const [name, cell, , mock] of rows) {
+    expect(['回す', '回さない (tag `server`)'], `${name} の「モックへ回すか」`).toContain(mock);
+    const request = byPath.get(cell.replace(/^`|`$/g, ''));
+    expect(request?.tags, name).toEqual(mock === '回す' ? [] : ['server']);
+  }
+});
+
+/*
+ * npm script の確かめは、tag の確かめと別の it にする (どの確かめで落ちたかを it の名前で読むため)。
+ */
+const scripts = (): Record<string, string> =>
+  (JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as { scripts: Record<string, string> }).scripts;
+
+it('bruno:mock は、tag server のリクエストを除いてモックへ回す', () => {
+  expect(scripts()['bruno:mock']).toBe('cd bruno && bru run --env mock --exclude-tags=server');
+});
+
+it('bruno:local は、tag server のリクエストも除かずに、実装したアプリへ回す', () => {
+  expect(scripts()['bruno:local']).toBe('cd bruno && bru run --env local');
 });
 
 it('どのリクエストも、ステータスコードを確かめる assert を持つ', () => {
@@ -141,13 +166,15 @@ it('例の商品 ID の表の商品は、受け入れ条件の前提の価格と
   }
 });
 
-it('Bruno の環境の baseUrl は、記事の例を返すモック (servers.json の ch13-mock) のポートを指す', () => {
-  const env: unknown = parse(readFileSync(join(root, 'bruno/environments/mock.yml'), 'utf8'));
-  const variables = isRecord(env) && Array.isArray(env.variables) ? env.variables.filter(isRecord) : [];
-  const baseUrl = variables.find((variable) => variable.name === 'baseUrl')?.value;
-  expect(typeof baseUrl, 'mock.yml の baseUrl').toBe('string');
-  const mock = readServersFile(join(root, 'test/snippets')).servers['ch13-mock'];
-  expect(Number(new URL(String(baseUrl)).port)).toBe(mock.port);
+it('Bruno の環境の baseUrl は、mock が記事の例を返すモック (servers.json の ch13-mock) の、local が実装したアプリ (ch14-app) のポートを指す', () => {
+  const servers = readServersFile(join(root, 'test/snippets')).servers;
+  for (const [environment, server] of [['mock', 'ch13-mock'], ['local', 'ch14-app']] as const) {
+    const env: unknown = parse(readFileSync(join(root, `bruno/environments/${environment}.yml`), 'utf8'));
+    const variables = isRecord(env) && Array.isArray(env.variables) ? env.variables.filter(isRecord) : [];
+    const baseUrl = variables.find((variable) => variable.name === 'baseUrl')?.value;
+    expect(typeof baseUrl, `${environment}.yml の baseUrl`).toBe('string');
+    expect(Number(new URL(String(baseUrl)).port), environment).toBe(servers[server].port);
+  }
 });
 
 it('値を作るモックへのコレクションは、送り先に届いた上で、assert の外れで落ちる (記事の ch13-21)', async () => {

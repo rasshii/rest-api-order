@@ -1,0 +1,15 @@
+# Schemathesis の設定。npm run test:spec が回す st は、作業ディレクトリ (サンプルリポジトリの root) のこのファイルを読む。
+
+# 注文するは、業務の決まりで断る要求 (在庫が足りない・登録の無い商品) を 400 で返す (10 章の表)。
+# positive_data_acceptance は、スキーマに合う要求を受け付けたかを、既定では 2xx・3xx・401・403・404・409・429・5xx で見るので、
+# 注文するにだけ 400 を足す。ほかの操作と、ほかの check は既定のまま。
+[[operations]]
+include-operation-id = "placeOrder"
+checks.positive_data_acceptance.expected-statuses = ["2xx", "3xx", "400", "401", "403", "404", "409", "429", "5xx"]
+
+# run ごとに、前の run の観察を持ち越さない。seed を固定した run が、毎回同じ要求を送るようにするため。
+[cache]
+enabled = false
+
+[generation]
+database = "none"

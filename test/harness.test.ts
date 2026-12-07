@@ -5,19 +5,24 @@
  * ガイドの側の照合が失敗にするため。
  */
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { TaskMeta } from 'vitest';
 import { baseFixture, fixtureDir } from './support/lint.ts';
 import { loadSpec } from './support/openapi.ts';
 import { normalizeOutput } from './support/replacements.ts';
 import { parseCurlRequest, parseCurlResponse, responseChecker } from './support/response-schema.ts';
+import { ExampleRunner } from './support/run-example.ts';
 import type { RunningServer } from './support/snippets.ts';
 import {
   assertAlive,
   assertPortFree,
+  commandUsesUv,
   countWithFind,
   curlUserAgent,
   findServersFileProblems,
@@ -25,7 +30,9 @@ import {
   listSnippets,
   groupMembers,
   liveGroupMembers,
+  partitionSnippets,
   portsOfCurl,
+  repeatedUvNames,
   signalGroup,
   readServersFile,
   runCommand,
@@ -33,6 +40,9 @@ import {
   ServerPool,
   startServer,
   stopServer,
+  uvCommandsOutsideList,
+  uvNamesInCommands,
+  uvNamesWithoutCmd,
   valueServerProblems,
 } from './support/snippets.ts';
 
@@ -72,6 +82,50 @@ describe('列挙と数え方', () => {
   it('servers.json の無いディレクトリは、読むと例外になる', () => {
     expect(() => readServersFile(noServersJson)).toThrow();
   });
+
+  it('既定のテストは uv の例を除いて回し、uv の例のテストは uv の例だけを回す', () => {
+    const { regular, uv } = partitionSnippets(listSnippets(fixtures), ['ch00-list']);
+    expect(regular.map((s) => s.name)).toEqual(['ch00-get']);
+    expect(uv.map((s) => s.name)).toEqual(['ch00-list']);
+    expect(partitionSnippets(listSnippets(fixtures), []).uv).toEqual([]);
+  });
+
+  it('servers.json に uv が無ければ、uv の名前は空として読む', () => {
+    expect(readServersFile(fixtures).uv).toEqual([]);
+  });
+});
+
+describe('servers.json の uv の検査', () => {
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'uv-snippets-'));
+    writeFileSync(join(dir, 'ch00-spec.cmd'), 'npm run test:spec\n');
+    writeFileSync(join(dir, 'ch00-plain.cmd'), 'echo uv\n');
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  it('.cmd の無い uv の名前・commands にもある uv の名前・2 度書いた uv の名前を返す', () => {
+    const file = readServersFile(fixtures);
+    expect(uvNamesWithoutCmd(fixtures, { ...file, uv: ['ch00-list'] })).toEqual([]);
+    expect(uvNamesWithoutCmd(fixtures, { ...file, uv: ['ch00-list', 'ch00-ghost'] })).toEqual(['ch00-ghost']);
+    expect(uvNamesInCommands({ ...file, uv: ['ch00-get'] })).toEqual([]);
+    expect(uvNamesInCommands({ ...file, uv: ['ch00-list'] })).toEqual(['ch00-list']);
+    expect(repeatedUvNames({ ...file, uv: ['ch00-a', 'ch00-b'] })).toEqual([]);
+    expect(repeatedUvNames({ ...file, uv: ['ch00-a', 'ch00-b', 'ch00-a', 'ch00-a'] })).toEqual(['ch00-a']);
+  });
+
+  it('npm run test:spec を呼ぶ行か、uv で始まる行がある .cmd を、uv を使うコマンドとして見分ける', () => {
+    expect(commandUsesUv('npm run test:spec\n')).toBe(true);
+    expect(commandUsesUv('cd tools\n  uv run st --version\n')).toBe(true);
+    expect(commandUsesUv('npm run test:spec:other\n')).toBe(false);
+    expect(commandUsesUv('echo uv\nnpm run test\n')).toBe(false);
+  });
+
+  it('uv を使う .cmd が servers.json の uv に無ければ、その名前を返す', () => {
+    const file = { servers: {}, commands: {}, uv: [] };
+    expect(uvCommandsOutsideList(dir, file)).toEqual(['ch00-spec']);
+    expect(uvCommandsOutsideList(dir, { ...file, uv: ['ch00-spec'] })).toEqual([]);
+  });
 });
 
 describe('servers.json の検査', () => {
@@ -102,6 +156,7 @@ describe('値を作るサーバーの印 (servers.json の spec)', () => {
       'ch00-mock-dynamic': { port: 4591, ready: { http: '/' }, spec: specOfDynamic },
     },
     commands: {},
+    uv: [],
   });
   const commandOf = (name: string) => (name === 'ch00-mock' ? 'npm run mock\n' : 'npm run mock:dynamic\n');
 
@@ -191,6 +246,48 @@ describe('出力のそろえ方', () => {
         '│ Duration (ms) │      80      │',
         'place-order/accepted (201 Created) - 12 seconds',
         '│ Requests      │ 6 (6 Passed) │',
+      ].join('\n'),
+    );
+  });
+
+  it('Schemathesis の所要時間・最後の区切りの行・設定のファイルの行・失敗の ID と本文の行を固定の値にし、形が違えば置き換えない', () => {
+    const made = '01a24b71-5249-7580-8873-7389fc765eb6';
+    const failedBody = (orderId: string, placedAt: string) =>
+      `    \`{"orderId":"${orderId}","status":"PENDING","placedAt":"${placedAt}","contactEmail":"taro.test@example.com"}\``;
+    const actual = [
+      ' ✅  Loaded specification from dist/openapi.yaml (in 1.45s)',
+      ' ✅  Examples (in 0.06s)',
+      ' ❌  Coverage (in 0.58s)',
+      '     Configuration:    /private/var/folders/zk/hhvx8rz52p96t1nf6skx7z040000',
+      '                       gp/T/s11w/c/schemathesis.toml',
+      '',
+      '============================== 1 warning in 2.09s ==============================',
+      '============================== 1 failure in 12.34s =============================',
+      '1. Test Case ID: Z6gslT',
+      failedBody(made, '2026-12-06T13:00:47.561Z'),
+      // 置き換えない形: 所要時間の形が違う・schemathesis.toml でない設定のファイル・時間の無い区切り・番号の無い ID・字下げの無い本文
+      ' ✅  Examples (in 1m 2s)',
+      '     Configuration:    /tmp/other.toml',
+      '=================================== SUMMARY ====================================',
+      'Test Case ID: Z6gslT',
+      failedBody(made, '2026-12-06T13:00:47.561Z').trimStart(),
+    ].join('\n');
+    expect(normalizeOutput(actual)).toBe(
+      [
+        ' ✅  Loaded specification from dist/openapi.yaml (in 1.20s)',
+        ' ✅  Examples (in 0.50s)',
+        ' ❌  Coverage (in 0.50s)',
+        '     Configuration:    /path/to/rest-api-order/schemathesis.toml',
+        '',
+        '============================== 1 warning in 2.00s ==============================',
+        '============================== 1 failure in 2.00s ==============================',
+        '1. Test Case ID: abc123',
+        failedBody('01a194b4-978e-7c3a-9f21-6d4b8e2a1c05', '2026-11-01T01:23:45.678Z'),
+        ' ✅  Examples (in 1m 2s)',
+        '     Configuration:    /tmp/other.toml',
+        '=================================== SUMMARY ====================================',
+        'Test Case ID: Z6gslT',
+        failedBody(made, '2026-12-06T13:00:47.561Z').trimStart(),
       ].join('\n'),
     );
   });
@@ -402,6 +499,68 @@ describe('サーバーとポート', () => {
     await sleep(2_000);
     await expect(assertPortFree(port)).resolves.toBeUndefined();
   }, 10_000);
+
+  it('起動を待つ間に止める合図を受けると例外になり、その後にプロセスグループが残らない', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'abort-start-'));
+    const pidFile = join(dir, 'pid');
+    const controller = new AbortController();
+    try {
+      /*
+       * 待ち受けないコマンドなので、起動の条件は成り立たず、合図を受けるまで待ち続ける。
+       * 止めてポートが空いてから例外にする順は、この it では見ない。コマンドはポートを取らず、
+       * プロセスグループは例外の後に待ってから見るので、例外の後に止める実装でも通る。
+       */
+      const starting = startServer('ch00-web', { port, ready: { http: '/' } }, `echo $$ > ${pidFile}; exec sleep 30`, root, 30_000, controller.signal);
+      for (let i = 0; i < 50 && !existsSync(pidFile); i++) await sleep(100);
+      const pgid = Number(readFileSync(pidFile, 'utf8'));
+      expect(liveGroupMembers(pgid).length).toBeGreaterThan(0);
+      controller.abort();
+      await expect(starting).rejects.toThrow('サーバー ch00-web の起動を、待つ途中で止めた');
+      for (let i = 0; i < 50 && liveGroupMembers(pgid).length > 0; i++) await sleep(100);
+      expect(liveGroupMembers(pgid)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 15_000);
+
+  it('止める合図を受けた後に呼ぶと、AbortError の例外になり、ポートは空いている', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      startServer('ch00-web', { port, ready: { http: '/' } }, `node test/fixtures/server.ts ${port}`, root, 30_000, controller.signal),
+    ).rejects.toThrow('This operation was aborted');
+    await expect(assertPortFree(port)).resolves.toBeUndefined();
+  });
+});
+
+describe('例を回す処理が、比べる前に結果を it の meta に置く', () => {
+  let dir: string;
+  beforeAll(() => {
+    dir = mkdtempSync(join(tmpdir(), 'run-example-'));
+    writeFileSync(join(dir, 'servers.json'), JSON.stringify({ servers: {}, commands: {} }));
+    writeFileSync(join(dir, 'ch00-pass.cmd'), 'echo hi\n');
+    writeFileSync(join(dir, 'ch00-pass.out'), 'hi\n');
+    writeFileSync(join(dir, 'ch00-exit.cmd'), 'echo bad\nexit 3\n');
+  });
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+
+  const runOne = async (name: string, meta: TaskMeta) => {
+    const snippet = listSnippets(dir).find((s) => s.name === name);
+    if (snippet === undefined) throw new Error(`試しの例 ${name} が無い`);
+    await new ExampleRunner(readServersFile(dir), dir, root).run(snippet, meta);
+  };
+
+  it('通る例は、終了コードと置き換えた後の出力を置き、最後の確かめ (alive) まで進む', async () => {
+    const meta: TaskMeta = {};
+    await runOne('ch00-pass', meta);
+    expect(meta).toEqual({ exitCode: 0, output: 'hi\n', stage: 'alive' });
+  });
+
+  it('終了コードで落ちる例は、終了コードの確かめ (exit) で止まり、実際の終了コードと出力を置く', async () => {
+    const meta: TaskMeta = {};
+    await expect(runOne('ch00-exit', meta)).rejects.toThrow('ch00-exit の終了コード');
+    expect(meta).toEqual({ exitCode: 3, output: 'bad\n', stage: 'exit' });
+  });
 });
 
 describe('起動したサーバーの持ち方 (ServerPool)', () => {

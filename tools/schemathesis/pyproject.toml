@@ -1,0 +1,11 @@
+# 仕様との照合 (Schemathesis) を回す Python の環境。npm run test:spec が `uv run --project tools/schemathesis --locked` で使う。
+# 依存は uv.lock で固める。Schemathesis とその依存の版と CPU の種類が同じなら、同じ seed で同じ要求を送る。
+# Python の版は .python-version (uv が読む) で固める。
+[project]
+name = "spec-check"
+version = "0"
+requires-python = ">=3.11"
+dependencies = ["schemathesis==4.35.0"]
+
+[tool.uv]
+package = false
